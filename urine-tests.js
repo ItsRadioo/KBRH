@@ -70,6 +70,24 @@
     return [...result.values()].sort((a, b) => a.name.localeCompare(b.name, "en-CA"));
   }
 
+  function worksheetRow(name, entry) {
+    const expected = Array.isArray(entry.expectedSubstances) ? entry.expectedSubstances.join(", ") : "";
+    const result = entry.result === "-" ? "−" : entry.result || "";
+    const cells = [name, entry.done ? "✓" : "", result, entry.testedFor, expected];
+    return "<tr>" + cells.map(value => `<td>${escape(value)}</td>`).join("") + "</tr>";
+  }
+
+  function preparePrint() {
+    byId("printTestDate").textContent = testDate.value;
+    const rows = [...tableBody.querySelectorAll("tr[data-id]")];
+    byId("printTestRows").innerHTML = rows.map(row => worksheetRow(row.cells[0].textContent, {
+      done: row.querySelector('[data-field="done"]').checked,
+      result: row.querySelector('[data-field="result"]').value,
+      testedFor: row.querySelector('[data-field="testedFor"]').value,
+      expectedSubstances: [...row.querySelectorAll('[data-field="expectedSubstances"]:checked')].map(input => input.value)
+    })).join("") || worksheetRow("", {});
+  }
+
   function render() {
     if (pending) return;
 
@@ -84,9 +102,6 @@
     const day = testDate.value;
     const saved = days[day] || {};
     const residents = residentsForDate(day);
-    byId("printTestDate").textContent = day;
-    byId("printTestRows").innerHTML = (residents.length ? residents : [{name: ""}])
-      .map(resident => `<tr><td>${escape(resident.name)}</td><td></td><td></td><td></td><td></td></tr>`).join("");
     const active = document.activeElement;
     if (active?.matches("#testRows input[type=text]")) return;
     const focusedExpected = active?.matches('#testRows input[data-field="expectedSubstances"]')
@@ -227,7 +242,8 @@
       render();
     }
   });
-  printButton.addEventListener("click", () => window.print());
+  window.addEventListener("beforeprint", preparePrint);
+  printButton.addEventListener("click", () => { preparePrint(); window.print(); });
 
   auth.onAuthStateChanged(user => {
     if (!user) return;
