@@ -1,47 +1,251 @@
-(()=>{'use strict';
-let roster=[],days={},pending=0,ready=false,chain=Promise.resolve();const $=id=>document.getElementById(id);
-const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const date=new Date();$('testDate').value=[date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-const ref=()=>db.collection('kbrh').doc('houseUrineTests');
-function status(text,error=false){$('testStatus').textContent=text;$('testStatus').classList.toggle('error',error);}
-function residentsForDate(){
- return roster.filter(r=>r&&r!=='temp'&&!r.archived&&(r.phase||'phase1')==='phase1')
-  .map(r=>({id:r.id,name:[r.firstName,r.lastName].filter(Boolean).join(' '),phase:'phase1'}))
-  .sort((a,b)=>a.name.localeCompare(b.name));
-}
-function render(){
- if(!ready||pending)return;
- // Do not replace a staff member's unsaved text while a live snapshot arrives.
- if(document.activeElement?.matches('#testRows input[type=text]'))return;
- const saved=days[$('testDate').value]||{};
- $('testRows').innerHTML=residentsForDate().map(r=>{const v=saved[r.id]||{};return `<tr data-id="${escape(r.id)}"><td>${escape(r.name)}</td><td><input type="checkbox" data-field="done" aria-label="Done for ${escape(r.name)}" ${v.done?'checked':''}></td><td><select data-field="result" class="${v.result==='+'?'positive':v.result==='-'?'negative':''}" aria-label="Result for ${escape(r.name)}"><option value="" ${!v.result?'selected':''}>Select…</option><option value="+" ${v.result==='+'?'selected':''}>+</option><option value="-" ${v.result==='-'?'selected':''}>−</option></select></td><td><input type="text" maxlength="200" data-field="testedFor" aria-label="Tested for ${escape(r.name)}" value="${escape(v.testedFor||'')}" placeholder="e.g. COC, THC"></td></tr>`;}).join('')||'<tr><td colspan="4">No residents to display.</td></tr>';
-}
-async function saveField(day,resident,field,value){
- let changed=false;
- const guard=await kbrhCMSReadGuard();
- await db.runTransaction(async tx=>{
-  const doc=ref();await guard.check(tx);
-  const current=(guard.data.roster||[]).find(r=>r&&r.id===resident.id&&!r.archived&&(r.phase||'phase1')==='phase1');
-  if(!current)throw new Error('Only current Phase 1 residents can be recorded.');
-  const snap=await tx.get(doc),data=snap.exists?snap.data():{};
-  const allDays=data.days||{},rows=allDays[day]||{},previous=rows[resident.id]||{};
-  changed=previous[field]!==value;
-  tx.set(doc,{days:{...allDays,[day]:{...rows,[resident.id]:{...previous,name:[current.firstName,current.lastName].filter(Boolean).join(' '),phase:'phase1',[field]:value,updatedAt:new Date().toISOString(),updatedByUid:auth.currentUser.uid}}}},{merge:true});
- });
- if(changed)try{
-  const identity=typeof getCurrentStaffIdentity==='function'?await getCurrentStaffIdentity():{uid:auth.currentUser.uid,email:auth.currentUser.email};
-  const label={done:'Done status',result:'Test result',testedFor:'Tested-for field'}[field];
-  await db.collection('kbrhAudit').add({page:'urine-tests.html',residentId:resident.id,summary:`House-wide urine test updated: ${resident.name}`,changes:[`Test date: ${day}`,`${label} updated`],staffUid:identity.uid||auth.currentUser.uid,staffName:identity.name||identity.email||'Staff',staffEmail:identity.email||'',timestamp:firebase.firestore.FieldValue.serverTimestamp(),timestampIso:new Date().toISOString()});
- }catch(error){console.warn('Urine test saved; audit logging failed',error);}
-}
-$('testRows').addEventListener('change',event=>{
- const input=event.target,field=input.dataset.field;if(!['done','result','testedFor'].includes(field))return;
- const day=$('testDate').value;if(!day)return;
- const person=residentsForDate().find(r=>r.id===input.closest('tr').dataset.id);if(!person)return;
- const value=field==='done'?input.checked:input.value;if(field==='result'&&!['','+','-'].includes(value))return;
- pending++;status('Saving…');$('testDate').disabled=true;
- chain=chain.then(()=>saveField(day,person,field,value)).then(()=>status('Saved')).catch(error=>{console.error(error);status('Save failed. Change the field again to retry: '+(error.message||error),true);}).finally(()=>{pending--;$('testDate').disabled=!!pending;if(!pending)render();});
-});
-$('testDate').addEventListener('change',()=>{if(!$('testDate').value)return;render();});$('printTests').onclick=()=>window.print();
-auth.onAuthStateChanged(user=>{if(!user)return;listenToAppState(state=>{roster=state.roster||[];render();});ref().onSnapshot(snap=>{days=snap.exists?(snap.data().days||{}):{};ready=true;status(pending?'Saving…':'Changes save automatically');render();},error=>{console.error(error);status('Could not load saved tests: '+error.message,true);});});
+(() => {
+  "use strict";
+
+  const substances = ["COC", "MET", "THC", "AMP", "MOR", "OXY", "FYL", "BUP", "BZD", "EDDP"];
+  const fieldLabels = {
+    done: "Done status",
+    result: "Test result",
+    testedFor: "Tested-for field",
+    expectedSubstances: "Expected substances"
+  };
+  const byId = id => document.getElementById(id);
+  const testDate = byId("testDate");
+  const savedDate = byId("savedTestDate");
+  const tableBody = byId("testRows");
+  const printButton = byId("printTests");
+  const ref = () => db.collection("kbrh").doc("houseUrineTests");
+
+  let roster = [];
+  let days = {};
+  let rosterReady = false;
+  let historyReady = false;
+  let pending = 0;
+  let chain = Promise.resolve();
+
+  testDate.value = KBRHDates.today();
+
+  function escape(value) {
+    const entities = {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"};
+    return String(value ?? "").replace(/[&<>"']/g, char => entities[char]);
+  }
+
+  function status(text, error = false) {
+    const message = byId("testStatus");
+    message.textContent = text;
+    message.classList.toggle("error", error);
+  }
+
+  function calendarDate(value) {
+    try {
+      return KBRHDates.dateOnly(value?.toDate?.() ?? value);
+    } catch {
+      return "";
+    }
+  }
+
+  function wasInPhaseOne(resident, day, today) {
+    if (!resident?.id) return false;
+    const phase = resident.phase || "phase1";
+    if (day >= today) return !resident.archived && phase === "phase1";
+
+    const entryDate = calendarDate(resident.entryDate);
+    const phaseTwoDate = calendarDate(resident.phase2AdmissionDate || resident.phase2EntryDate);
+    const dischargedDate = calendarDate(resident.dischargedAt || resident.archivedAt);
+    return Boolean(entryDate && day >= entryDate &&
+      (!resident.archived || (dischargedDate && day <= dischargedDate)) &&
+      ((phase === "phase1" && !phaseTwoDate) || (phaseTwoDate && day < phaseTwoDate)));
+  }
+
+  function residentName(resident) {
+    return [resident.firstName, resident.lastName].filter(Boolean).join(" ");
+  }
+
+  function residentsForDate(day) {
+    const today = KBRHDates.today();
+    const result = new Map(roster.filter(resident => wasInPhaseOne(resident, day, today))
+      .map(resident => [resident.id, {id: resident.id, name: residentName(resident)}]));
+    for (const [id, saved] of Object.entries(days[day] || {})) {
+      if (saved) result.set(id, {id, name: saved.name || result.get(id)?.name || "Unnamed resident"});
+    }
+    return [...result.values()].sort((a, b) => a.name.localeCompare(b.name, "en-CA"));
+  }
+
+  function render() {
+    if (pending) return;
+
+    savedDate.innerHTML = '<option value="">Choose a saved date…</option>' +
+      Object.keys(days).filter(day => /^\d{4}-\d{2}-\d{2}$/.test(day)).sort().reverse()
+        .map(day => `<option value="${day}">${day}</option>`).join("");
+    savedDate.value = Object.hasOwn(days, testDate.value) ? testDate.value : "";
+    savedDate.disabled = !historyReady || savedDate.options.length === 1;
+    printButton.disabled = !(historyReady && rosterReady && testDate.value);
+    if (printButton.disabled) return;
+
+    const day = testDate.value;
+    const saved = days[day] || {};
+    const residents = residentsForDate(day);
+    byId("printTestDate").textContent = day;
+    byId("printTestRows").innerHTML = (residents.length ? residents : [{name: ""}])
+      .map(resident => `<tr><td>${escape(resident.name)}</td><td></td><td></td><td></td><td></td></tr>`).join("");
+    const active = document.activeElement;
+    if (active?.matches("#testRows input[type=text]")) return;
+    const focusedExpected = active?.matches('#testRows input[data-field="expectedSubstances"]')
+      ? {id: active.closest("tr").dataset.id, code: active.value}
+      : null;
+    const open = new Set([...tableBody.querySelectorAll("details[open]")]
+      .map(details => details.closest("tr").dataset.id));
+    tableBody.innerHTML = residents.map(resident => {
+      const entry = saved[resident.id] || {};
+      const expected = Array.isArray(entry.expectedSubstances) ? entry.expectedSubstances : [];
+      const name = escape(resident.name);
+      return `<tr data-id="${escape(resident.id)}">
+        <td>${name}</td>
+        <td><input type="checkbox" data-field="done" aria-label="Done for ${name}" ${entry.done ? "checked" : ""}></td>
+        <td><select data-field="result" class="${entry.result === "+" ? "positive" : entry.result === "-" ? "negative" : ""}" aria-label="Result for ${name}">
+          <option value="">Select…</option>
+          <option value="+" ${entry.result === "+" ? "selected" : ""}>+</option>
+          <option value="-" ${entry.result === "-" ? "selected" : ""}>−</option>
+        </select></td>
+        <td><input type="text" maxlength="200" data-field="testedFor" aria-label="Tested for ${name}" value="${escape(entry.testedFor)}" placeholder="e.g. COC, THC"></td>
+        <td><details class="expected-picker" ${open.has(resident.id) ? "open" : ""}>
+          <summary>${escape(expected.join(", ") || "Select expected")}</summary>
+          <div class="expected-options">
+            ${substances.map(code => `<label><input type="checkbox" data-field="expectedSubstances" value="${code}" ${expected.includes(code) ? "checked" : ""}> ${code}</label>`).join("")}
+          </div>
+        </details></td>
+      </tr>`;
+    }).join("") || '<tr><td colspan="5">No Phase 1 residents to display for this date.</td></tr>';
+    if (focusedExpected) {
+      const focusedRow = [...tableBody.rows].find(row => row.dataset.id === focusedExpected.id);
+      focusedRow?.querySelector(`input[data-field="expectedSubstances"][value="${focusedExpected.code}"]`)?.focus();
+    }
+  }
+
+  async function saveField(day, resident, field, value) {
+    const uid = auth.currentUser?.uid;
+    if (!uid) throw new Error("Sign in again to save.");
+    const guard = await kbrhCMSReadGuard();
+    const today = KBRHDates.today();
+    const updatedAt = new Date().toISOString();
+
+    const result = await db.runTransaction(async tx => {
+      const document = ref();
+      await guard.check(tx);
+      const snapshot = await tx.get(document);
+      const previous = snapshot.data()?.days?.[day]?.[resident.id];
+      const rosterRecord = (guard.data.roster || []).find(row => row?.id === resident.id);
+      if (!previous && !wasInPhaseOne(rosterRecord, day, today)) {
+        throw new Error("This resident has no Phase 1 roster record for the selected date.");
+      }
+
+      let next = value;
+      if (field === "expectedSubstances") {
+        const checked = new Set(Array.isArray(previous?.[field]) ? previous[field] : []);
+        if (checked.has(value.code) === value.checked) return null;
+        if (value.checked) checked.add(value.code);
+        else checked.delete(value.code);
+        next = substances.filter(code => checked.has(code));
+      }
+      const unchanged = previous?.[field] === next;
+      if (unchanged) return null;
+
+      const entry = {
+        ...previous,
+        name: previous?.name || (rosterRecord ? residentName(rosterRecord) : resident.name),
+        phase: "phase1",
+        [field]: next,
+        updatedAt,
+        updatedByUid: uid
+      };
+      tx.set(document, {days: {[day]: {[resident.id]: entry}}}, {merge: true});
+      return entry;
+    });
+    if (!result) return;
+
+    const current = days[day]?.[resident.id];
+    if (!current?.updatedAt || current.updatedAt <= result.updatedAt) {
+      days = {...days, [day]: {...days[day], [resident.id]: result}};
+    }
+    try {
+      const identity = typeof getCurrentStaffIdentity === "function" ? await getCurrentStaffIdentity() : {};
+      await db.collection("kbrhAudit").add({
+        page: "urine-tests.html",
+        residentId: resident.id,
+        summary: `House-wide urine test updated: ${resident.name}`,
+        changes: [`Test date: ${day}`, `${fieldLabels[field]} updated`],
+        staffUid: uid,
+        staffName: identity.name || identity.email || "Staff",
+        staffEmail: identity.email || "",
+        timestamp: firebase.firestore.FieldValue.serverTimestamp(),
+        timestampIso: updatedAt
+      });
+    } catch (error) {
+      console.warn("Urine test saved; audit logging failed", error);
+    }
+  }
+
+  tableBody.addEventListener("change", event => {
+    const input = event.target;
+    const field = input.dataset.field;
+    const day = testDate.value;
+    if (!Object.hasOwn(fieldLabels, field) || !day || !rosterReady || !historyReady) return;
+
+    const row = input.closest("tr");
+    const resident = residentsForDate(day).find(person => person.id === row.dataset.id);
+    if (!resident) return;
+
+    let value = input.value;
+    if (field === "done") value = input.checked;
+    if (field === "expectedSubstances") {
+      if (!substances.includes(input.value)) return;
+      value = {code: input.value, checked: input.checked};
+    }
+    if (field === "result" && !["", "+", "-"].includes(value)) return;
+
+    pending++;
+    status("Saving…");
+    testDate.disabled = savedDate.disabled = printButton.disabled = true;
+    chain = chain.then(() => saveField(day, resident, field, value))
+      .then(() => status("Saved"))
+      .catch(error => {
+        console.error(error);
+        status("Save failed. Change the field again to retry: " + (error.message || error), true);
+      })
+      .finally(() => {
+        pending--;
+        if (!pending) {
+          testDate.disabled = false;
+          render();
+        }
+      });
+  });
+
+  testDate.addEventListener("change", render);
+  savedDate.addEventListener("change", () => {
+    if (savedDate.value) {
+      testDate.value = savedDate.value;
+      render();
+    }
+  });
+  printButton.addEventListener("click", () => window.print());
+
+  auth.onAuthStateChanged(user => {
+    if (!user) return;
+    listenToAppState(state => {
+      roster = state.roster || [];
+      rosterReady = true;
+      render();
+    });
+    ref().onSnapshot(snapshot => {
+      days = snapshot.data()?.days || {};
+      historyReady = true;
+      status(pending ? "Saving…" : "Changes save automatically.");
+      render();
+    }, error => {
+      console.error(error);
+      historyReady = false;
+      render();
+      status("Could not load saved tests: " + error.message, true);
+    });
+  });
 })();
