@@ -1272,8 +1272,8 @@ function renderResidentCards(){
    <div class="p1-status-flags">${c.phase2Candidate ? '<span class="krc-candidate-flag">PHASE 2 CANDIDATE</span>' : ''}${kbrhTHCTags(c)}<div class="p1-opoc-flag">${kbrhCardOPOC(c)}</div></div>
    <div class="p2-field"><span>Room</span><strong>${escapeHtml(kbrhNormalizeBedId(c.roomNumber)||'—')}</strong></div>
    <div class="p2-field"><span>Client ID</span><strong>${escapeHtml(c.clientId||'—')}</strong></div>
-   <div class="p2-field"><span>Contact</span><strong>${escapeHtml([c.contact,c.contactPhone].filter(Boolean).join(' · ')||c.phone||'—')}</strong></div>
-   <div class="p2-field"><span>Entry Date</span><strong>${escapeHtml(c.entryDate?formatDate(c.entryDate):'—')}</strong></div>
+   <div class="p2-field"><span>Contact</span><strong>${escapeHtml([c.contact,c.contactPhone].filter(Boolean).join(' · ')||'—')}</strong></div>
+   <div class="p2-field"><span>Phone Number</span><strong>${escapeHtml(formatPhoneNumber(c.phone || '') || '—')}</strong></div>
    <div class="p2-field"><span>Exit Date</span><strong>${escapeHtml(discharge?formatDate(discharge):'—')}</strong></div>
    <div class="p2-field"><span>Days Remaining</span><strong class="${remainingClass}">${escapeHtml(remaining||'—')}</strong></div>
    <div class="p2-actions"><button type="button" onclick="openRosterActionsModal('${id}')">Actions / Edit</button><button type="button" class="secondary" onclick="openNotes('${id}')">Notes</button></div>
@@ -1304,13 +1304,12 @@ function renderPhase2Cards(clients) {
  const target=document.getElementById("phase2ResidentCards");if(!target)return;
  target.innerHTML=clients.length?clients.map(c=>{
   const id=escapeAttribute(String(c.id||""));
-  const entry=c.phase2AdmissionDate||c.phase2EntryDate||"";
   const discharge=getDischargeDate(c);
   const extended=Array.isArray(c.phase2Extensions)&&c.phase2Extensions.length>0;
   const name=[c.lastName,c.firstName].filter(Boolean).join(", ")||"Unnamed resident";
   const field=(label,value)=>`<div class="p2-field"><span>${label}</span><strong>${escapeHtml(value||"—")}</strong></div>`;
   return `<article class="p2-card"><div class="p2-card-head"><strong>♟ ${escapeHtml(name)} <span class="kbrh-client-id-badge">ID: ${escapeHtml(c.clientId||'—')}</span></strong>${extended?'<span class="p2-extension">6-Month Extension</span>':''}</div>
-   <div class="p2-card-content">${field("Room",kbrhNormalizeBedId(c.roomNumber))}${field("Client ID",c.clientId)}${field("Contact",[c.contact,c.contactPhone].filter(Boolean).join(" · ")||c.phone)}${field("Entry Date",entry?formatDate(entry):"")}${field("Exit Date",discharge?formatDate(discharge):"")}
+   <div class="p2-card-content">${field("Room",kbrhNormalizeBedId(c.roomNumber))}${field("Client ID",c.clientId)}${field("Contact",[c.contact,c.contactPhone].filter(Boolean).join(" · "))}${field("Phone Number",formatPhoneNumber(c.phone || ""))}${field("Exit Date",discharge?formatDate(discharge):"")}
    <div class="p2-actions"><button type="button" onclick="openRosterActionsModal('${id}')">Actions / Edit</button><button type="button" class="secondary" onclick="openNotes('${id}')">Notes</button></div></div></article>`;
  }).join(""):'<p class="empty">No Phase 2 residents.</p>';
 }
