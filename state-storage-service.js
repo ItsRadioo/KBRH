@@ -115,7 +115,7 @@ function createStorageService({db,admin,HttpsError}){
   // Stable tombstones prevent older browser sessions from resurrecting deleted applicants.
   const tombstones=await Promise.all(policy.newIds.map(async id=>db.doc('kbrhWaitlistTombstones/'+await codec.hash(id))));
   const deleteRef=input.deleteId===undefined?null:db.doc('kbrhWaitlistTombstones/'+await codec.hash(String(input.deleteId)));
-  if(operations.length+policy.archived.length+(internal.backups||[]).length+4>480)fail('resource-exhausted','Too many changes for one atomic save. Save fewer records at a time.');
+  if(operations.length+Number(Boolean(policy.target))+(internal.backups||[]).length+4>480)fail('resource-exhausted','Too many changes for one atomic save. Save fewer records at a time.');
   const revision=current.revision+1;
   await db.runTransaction(async tx=>{
    const c=await tx.get(control),meta=c.exists?c.data():{};
@@ -132,7 +132,10 @@ function createStorageService({db,admin,HttpsError}){
    tx.set(control,{...meta,revision,updatedAt:next.updatedAt});
    for(const backup of internal.backups||[])tx.set(db.doc('kbrhRetentionBackups/'+backup.id),backup.data);
    if(deleteRef)tx.set(deleteRef,{applicantId:String(input.deleteId),deletedAt:next.updatedAt,deletedByUid:req.auth.uid});
-   if(policy.target)for(const a of policy.archived){const ref=db.collection('kbrhNotifications').doc();tx.set(ref,{recipientUid:policy.target.uid,recipientEmail:INTAKE,priority:'important',source:'waitlist-archive',requiresAcknowledgement:true,title:'Waitlist applicant archived',message:[a.firstName,a.lastName].filter(Boolean).join(' ').slice(0,250)+' was archived by '+(req.auth.token.email||'Staff')+'. Reason: '+String(a.archiveReason||'Not provided').slice(0,2000),link:'waitlist.html',createdByUid:req.auth.uid,createdByEmail:req.auth.token.email||'',createdAtIso:next.updatedAt,acknowledgedAt:''});}
+   if(policy.target){
+    const names=next.waitlist.filter(a=>a.archived).map(a=>[a.firstName,a.lastName].filter(Boolean).join(' ').trim()||'Unnamed applicant').sort((a,b)=>a.localeCompare(b,'en-CA'));
+    tx.set(db.collection('kbrhNotifications').doc(),{recipientUid:policy.target.uid,recipientEmail:INTAKE,priority:'important',source:'waitlist-archive',archiveSnapshot:true,requiresAcknowledgement:true,title:'Archived waitlist applicants',message:names.join('\n'),link:'waitlist.html',createdByUid:req.auth.uid,createdByEmail:req.auth.token.email||'',createdAtIso:next.updatedAt,acknowledgedAt:''});
+   }
    tx.set(db.collection('kbrhAudit').doc(),{staffUid:req.auth.uid,staffEmail:req.auth.token.email||'',page:'State storage',summary:internal.auditSummary??(input.deleteId===undefined?'CMS records saved':'Waitlist applicant permanently deleted by Intake'),changes:internal.auditChanges??[input.deleteId===undefined?'Atomic record update':'Permanent waitlist deletion'],timestampIso:next.updatedAt,timestamp:admin.firestore.FieldValue.serverTimestamp()});
   });
   return {revision,refresh:true};

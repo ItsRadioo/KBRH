@@ -1391,27 +1391,16 @@ function getLastCallText(item) {
   return dateText ? `${status} — ${dateText}` : status;
 }
 
-function hasPreviousApplication(item) {
-  if (item.recentResident || item.status === "Recent Resident" || item.recentDischargeDate) return true;
+function admittedWithinLastYear(item, today, cutoff) {
   const first = normalizeArchiveMatchName(item.firstName);
   const last = normalizeArchiveMatchName(item.lastName);
   if (!first || !last) return false;
-  const day = normalizeRecentDate(item.dateApplied);
   const dob = normalizeRecentDate(item.dob) || String(item.dob || "").trim();
-  function matches(record) {
+  return (waitlistState.roster || []).some(record => {
+    if (!record || normalizeArchiveMatchName(record.firstName) !== first || normalizeArchiveMatchName(record.lastName) !== last) return false;
     const otherDob = normalizeRecentDate(record.dob) || String(record.dob || "").trim();
-    return normalizeArchiveMatchName(record.firstName) === first &&
-      normalizeArchiveMatchName(record.lastName) === last && (!dob || !otherDob || dob === otherDob);
-  }
-  return waitlistState.waitlist.some(record => {
-    if (!record || record === item || (item.id && item.id === record.id) || !matches(record)) return false;
-    const priorDay = normalizeRecentDate(record.dateApplied);
-    if (day && priorDay && priorDay !== day) return priorDay < day;
-    return Boolean(record.archived);
-  }) || (waitlistState.roster || []).some(record => {
-    if (!record || (item.id && record.waitlistSourceId === item.id) || !matches(record)) return false;
     const admission = normalizeRecentDate(record.entryDate);
-    return day && admission ? admission <= day : Boolean(record.archived);
+    return (!dob || !otherDob || dob === otherDob) && admission >= cutoff && admission <= today;
   });
 }
 
@@ -1422,7 +1411,10 @@ function renderCallInCounters() {
     : [];
 
   document.getElementById("incarceratedCount").textContent = String(active.filter(hasAutomaticCallInException).length);
-  document.getElementById("repeatApplicantCount").textContent = String(active.filter(hasPreviousApplication).length);
+  const today = todayDateString();
+  const anniversary = `${Number(today.slice(0,4))-1}${today.slice(4)}`;
+  const cutoff = normalizeRecentDate(anniversary) || anniversary.slice(0,8)+"28";
+  document.getElementById("repeatApplicantCount").textContent = String(active.filter(item => admittedWithinLastYear(item, today, cutoff)).length);
 
   let callIns = 0;
   let lateCalls = 0;

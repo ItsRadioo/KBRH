@@ -260,14 +260,15 @@ function initializeKbrhNotifications(user=auth.currentUser){
   wrap.querySelector("#kbrhNotificationClose").onclick=()=>panel.hidden=true;
   wrap.querySelector("#kbrhEnablePushBtn").onclick=enableKbrhBrowserNotifications;
   if(kbrhNotificationUnsubscribe)kbrhNotificationUnsubscribe();
-  kbrhNotificationUnsubscribe=db.collection("kbrhNotifications").where("recipientUid","==",user.uid).limit(100).onSnapshot(snap=>{
-    const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.createdAtIso||"").localeCompare(String(a.createdAtIso||""))).slice(0,40);
+  const inbox=db.collection("kbrhNotifications").where("recipientUid","==",user.uid);
+  kbrhNotificationUnsubscribe=(String(user.email||"").toLowerCase()==="intake@kbrh.local"?inbox:inbox.limit(100)).onSnapshot(snap=>{
+    const rows=groupArchiveAlerts(snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>String(b.createdAtIso||"").localeCompare(String(a.createdAtIso||""))));
     const unread=rows.filter(n=>!n.acknowledgedAt).length;
     const badge=wrap.querySelector("#kbrhNotificationCount");
     badge.textContent=String(unread);
     badge.hidden=!unread;
     const list=wrap.querySelector("#kbrhNotificationList");
-    list.innerHTML=rows.length?rows.map(n=>{
+    list.innerHTML=rows.length?rows.slice(0,40).map(n=>{
       const receipt=n.source==="acknowledgement-receipt"||n.requiresAcknowledgement===false;
       const done=Boolean(n.acknowledgedAt);
       const action=done
@@ -277,8 +278,22 @@ function initializeKbrhNotifications(user=auth.currentUser){
           : `<label class="kbrh-acknowledge-check"><input type="checkbox" onchange="acknowledgeKbrhNotification('${n.id}',this)"> I have read and acknowledge this note</label>`;
       return `<article class="kbrh-notification-item ${done?"":"unread"}"><div><strong>${notificationEscape((n.priority||"important").toUpperCase())}: ${notificationEscape(n.title||"Log Book notification")}</strong><small>${notificationEscape(n.createdByName||"Staff")} · ${notificationEscape(n.createdAtIso?new Date(n.createdAtIso).toLocaleString("en-CA"):"")}</small></div><div class="kbrh-notification-actions"><a href="${notificationEscape(n.link||"digital-logbook.html")}">Open</a>${action}</div></article>`;
     }).join(""):'<p class="hint">No notifications.</p>';
+    for(const row of rows.filter(row=>row.archiveIds)){
+      const input=list.querySelector(`[onchange*="${row.id}"]`);
+      if(input)input.onchange=()=>acknowledgeArchiveGroup(row.archiveIds,input);
+    }
     showRequiredKbrhAcknowledgement(rows);
   },e=>console.warn("Notification subscription failed",e));
+}
+function groupArchiveAlerts(rows) {
+  const archives = rows.filter(row => row.source === "waitlist-archive" && !row.acknowledgedAt);
+  if (!archives.length) return rows;
+  const latest = archives[0];
+  const snapshotIndex = archives.findIndex(row => row.archiveSnapshot === true);
+  const visible = snapshotIndex < 0 ? archives : archives.slice(0, snapshotIndex + 1);
+  const group = {...latest, title: "Archived waitlist applicants",
+    message: visible.map(row => row.message).join("\n"), archiveIds: archives.map(row => row.id)};
+  return rows.flatMap(row => row === latest ? [group] : archives.includes(row) ? [] : [row]);
 }
 function showRequiredKbrhAcknowledgement(rows){
   const pending=rows.filter(n=>n.requiresAcknowledgement!==false&&(n.source==="digital-logbook"||n.source==="thc-retest"||n.source==="waitlist-archive")&&!n.acknowledgedAt);
@@ -299,15 +314,32 @@ function showRequiredKbrhAcknowledgement(rows){
   const priority=String(n.priority||"important").toLowerCase()==="urgent"?"URGENT":"IMPORTANT";
   const message=String(n.message||"").trim();
   const remaining=pending.length>1?`<p class="kbrh-required-ack-remaining">${pending.length-1} additional notification${pending.length===2?"":"s"} waiting after this one.</p>`:"";
-  overlay.innerHTML=`<section class="kbrh-required-ack-dialog" role="alertdialog" aria-modal="true" aria-labelledby="kbrhRequiredAckTitle"><div class="kbrh-required-ack-priority ${priority.toLowerCase()}">${priority} — ACKNOWLEDGEMENT REQUIRED</div><h2 id="kbrhRequiredAckTitle">${notificationEscape(n.title||"Digital Log Book notification")}</h2><p class="kbrh-required-ack-meta">From ${notificationEscape(n.createdByName||"Staff")} · ${notificationEscape(n.createdAtIso?new Date(n.createdAtIso).toLocaleString("en-CA"):"")}</p>${message?`<div class="kbrh-required-ack-message">${notificationEscape(message)}</div>`:`<p class="kbrh-required-ack-message">A protected Digital Log Book entry requires your attention.</p>`}${remaining}<label class="kbrh-required-ack-check"><input id="kbrhRequiredAckCheck" type="checkbox"> <span>I have read and acknowledge this notification.</span></label><button id="kbrhRequiredAckButton" type="button" disabled>Acknowledge and Continue</button></section>`;
+  overlay.innerHTML=`<section class="kbrh-required-ack-dialog" role="alertdialog" aria-modal="true" aria-labelledby="kbrhRequiredAckTitle"><div class="kbrh-required-ack-priority ${priority.toLowerCase()}">${priority} — ACKNOWLEDGEMENT REQUIRED</div><h2 id="kbrhRequiredAckTitle">${notificationEscape(n.title||"Digital Log Book notification")}</h2><p class="kbrh-required-ack-meta">From ${notificationEscape(n.createdByName||"Staff")} · ${notificationEscape(n.createdAtIso?new Date(n.createdAtIso).toLocaleString("en-CA"):"")}</p>${message?`<div class="kbrh-required-ack-message" style="white-space:pre-line;max-height:45vh;overflow:auto">${notificationEscape(message)}</div>`:`<p class="kbrh-required-ack-message">A protected Digital Log Book entry requires your attention.</p>`}${remaining}<label class="kbrh-required-ack-check"><input id="kbrhRequiredAckCheck" type="checkbox"> <span>I have read and acknowledge this notification.</span></label><button id="kbrhRequiredAckButton" type="button" disabled>Acknowledge and Continue</button></section>`;
   const check=overlay.querySelector("#kbrhRequiredAckCheck");
   const button=overlay.querySelector("#kbrhRequiredAckButton");
   check.onchange=()=>{button.disabled=!check.checked;};
   button.onclick=async()=>{
     if(!check.checked)return;
     check.disabled=true;button.disabled=true;button.textContent="Recording acknowledgement…";
-    await acknowledgeKbrhNotification(n.id,check);
+    if(n.archiveIds)await acknowledgeArchiveGroup(n.archiveIds,check);
+    else await acknowledgeKbrhNotification(n.id,check);
   };
+}
+async function acknowledgeArchiveGroup(ids, checkbox) {
+  checkbox.disabled = true;
+  try {
+    const user = auth.currentUser;
+    const identity = await getCurrentStaffIdentity();
+    const fields = {acknowledgedAt: new Date().toISOString(), acknowledgedByUid: user.uid, acknowledgedByName: identity.name || fallbackStaffName(user)};
+    for (let i = 0; i < ids.length; i += 400) {
+      const batch = db.batch();
+      for (const id of ids.slice(i, i + 400)) batch.update(db.collection("kbrhNotifications").doc(id), fields);
+      await batch.commit();
+    }
+  } catch (error) {
+    checkbox.disabled = checkbox.checked = false;
+    alert(error.message || "Could not acknowledge the archive alert.");
+  }
 }
 async function acknowledgeKbrhNotification(id,checkbox=null){
   const user=auth.currentUser;
