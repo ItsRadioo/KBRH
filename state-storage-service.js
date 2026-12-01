@@ -19,12 +19,19 @@ function weeklyNoCallChanges(waitlist, scheduledAt){
  const monday=new Date(tuesday);
  monday.setUTCDate(monday.getUTCDate()-1);
  const deadline=monday.toISOString().slice(0,10);
+ const thursday=new Date(monday);
+ thursday.setUTCDate(thursday.getUTCDate()-4);
+ const graceStart=thursday.toISOString().slice(0,10);
 
  const eligible=waitlist.filter(applicant=>{
   if(!applicant?.id||applicant.archived||applicant.admissionStage==='Pending Admission'||applicant.callInException===true)return false;
   const status=String(applicant.status||'').trim().toLowerCase();
   if(status==='incarcerated'||status==='pending application'||applicant.lastAutomaticNoCallWeek===deadline)return false;
-  if([applicant.createdAt,applicant.dateApplied].some(value=>dateKey(value)>=cutoffDay))return false;
+  const addedEvent=Array.isArray(applicant.activityHistory) && applicant.activityHistory.find(
+   event=>event?.type==='Application' && event.summary==='Application added to waitlist'
+  );
+  const addedDay=dateKey(addedEvent?.createdAt)||dateKey(applicant.createdAt)||dateKey(applicant.dateApplied);
+  if(addedDay>=graceStart || dateKey(applicant.dateApplied)>=cutoffDay)return false;
   return !(Array.isArray(applicant.callInHistory)?applicant.callInHistory:[]).some(entry=>{
    if(entry?.callInWeekEnding)return entry.callInWeekEnding===deadline;
    const day=dateKey(entry?.createdAt||entry?.timestamp);

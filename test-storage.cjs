@@ -72,6 +72,8 @@ async function edit(transform,actor=staff){const old=await api.read(),state=code
    {id:'incarcerated',...application,status:'Incarcerated',callInException:false},
    {id:'on-time',...application,callInHistory:[{id:'call',result:'Call In',createdAt:'2026-11-17T04:59:59Z'}]},
    {id:'new',dateApplied:'2026-11-17'},
+   {id:'thursday',...application,activityHistory:[{type:'Application',summary:'Application added to waitlist',createdAt:'2026-11-12T05:00:00Z'}]},
+   {id:'monday',dateApplied:'2026-11-16'},
    {id:'pending',...application,admissionStage:'Pending Admission'},
    {id:'frozen',...application,status:'Pending Application'}
   ];});
@@ -84,7 +86,9 @@ async function edit(transform,actor=staff){const old=await api.read(),state=code
   assert.equal(list[0].callInHistory[0].result,'No Call');
   assert.ok(list.slice(1).every(item=>item.callPriority!=='nocall'));
   await api.recordWeeklyNoCalls('2026-11-24T05:00:00Z');
-  assert.equal((await api.read()).state.waitlist[0].callInHistory.length,2);
+  const nextWeek=(await api.read()).state.waitlist;
+  assert.equal(nextWeek[0].callInHistory.length,2);
+  assert.equal(nextWeek.find(item=>item.id==='thursday').lastAutomaticNoCallWeek,'2026-11-23');
  });
  await check('Automatic No Call review restricts access and removes only selected system records and notes',async()=>{
   const listAction={action:'list'};
