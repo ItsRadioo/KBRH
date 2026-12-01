@@ -1391,6 +1391,30 @@ function getLastCallText(item) {
   return dateText ? `${status} — ${dateText}` : status;
 }
 
+function hasPreviousApplication(item) {
+  if (item.recentResident || item.status === "Recent Resident" || item.recentDischargeDate) return true;
+  const first = normalizeArchiveMatchName(item.firstName);
+  const last = normalizeArchiveMatchName(item.lastName);
+  if (!first || !last) return false;
+  const day = normalizeRecentDate(item.dateApplied);
+  const dob = normalizeRecentDate(item.dob) || String(item.dob || "").trim();
+  function matches(record) {
+    const otherDob = normalizeRecentDate(record.dob) || String(record.dob || "").trim();
+    return normalizeArchiveMatchName(record.firstName) === first &&
+      normalizeArchiveMatchName(record.lastName) === last && (!dob || !otherDob || dob === otherDob);
+  }
+  return waitlistState.waitlist.some(record => {
+    if (!record || record === item || (item.id && item.id === record.id) || !matches(record)) return false;
+    const priorDay = normalizeRecentDate(record.dateApplied);
+    if (day && priorDay && priorDay !== day) return priorDay < day;
+    return Boolean(record.archived);
+  }) || (waitlistState.roster || []).some(record => {
+    if (!record || (item.id && record.waitlistSourceId === item.id) || !matches(record)) return false;
+    const admission = normalizeRecentDate(record.entryDate);
+    return day && admission ? admission <= day : Boolean(record.archived);
+  });
+}
+
 function renderCallInCounters() {
   const dayHint=document.getElementById("callInDayHint"); if(dayHint) dayHint.textContent="Weekly call-in deadline: Monday at midnight (Toronto time).";
   const active = Array.isArray(waitlistState.waitlist)
@@ -1398,7 +1422,7 @@ function renderCallInCounters() {
     : [];
 
   document.getElementById("incarceratedCount").textContent = String(active.filter(hasAutomaticCallInException).length);
-  document.getElementById("repeatApplicantCount").textContent = String(active.filter(archivedRosterMatchWithinTwoYears).length);
+  document.getElementById("repeatApplicantCount").textContent = String(active.filter(hasPreviousApplication).length);
 
   let callIns = 0;
   let lateCalls = 0;
