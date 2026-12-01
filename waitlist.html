@@ -2450,7 +2450,9 @@ body.page-waitlist .archived-waitlist-table-full-wrap{overflow-x:auto!important;
 <button type="button" class="secondary" id="reviewAutomaticNoCalls" hidden>Review Automatic No Calls</button>
 <button type="button" class="secondary" id="runRecentResidentEligibilityCheck" hidden>Run 90-Day Eligibility Check</button>
 <p class="hint">Use Update Call-In to record Call In, Late Call, or No Call. <span id="callInDayHint"></span> Consecutive No Calls are flagged using the admin-defined threshold.</p>
-<div aria-label="Call-in summary" class="waitlist-callin-summary">
+<div aria-label="Waitlist summary" class="waitlist-callin-summary">
+<article class="waitlist-callin-card"><span class="waitlist-callin-label">Incarcerated</span><strong class="waitlist-callin-value" id="incarceratedCount">0</strong><span class="waitlist-callin-detail">Active applicants currently incarcerated</span></article>
+<article class="waitlist-callin-card"><span class="waitlist-callin-label">Repeat Applicants</span><strong class="waitlist-callin-value" id="repeatApplicantCount">0</strong><span class="waitlist-callin-detail">Active applicants with two prior archived admissions in the past two years</span></article>
 <article class="waitlist-callin-card waitlist-callin-card-success">
 <span class="waitlist-callin-label">Call Ins</span>
 <strong class="waitlist-callin-value" id="callInCount">0</strong>

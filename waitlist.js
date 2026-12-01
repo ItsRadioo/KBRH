@@ -1397,6 +1397,9 @@ function renderCallInCounters() {
     ? waitlistState.waitlist.filter(item => item && item !== "temp" && !item.archived && item.admissionStage !== "Pending Admission")
     : [];
 
+  document.getElementById("incarceratedCount").textContent = String(active.filter(hasAutomaticCallInException).length);
+  document.getElementById("repeatApplicantCount").textContent = String(active.filter(archivedRosterMatchWithinTwoYears).length);
+
   let callIns = 0;
   let lateCalls = 0;
   let noCalls = 0;
