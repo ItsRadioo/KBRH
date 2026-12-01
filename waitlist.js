@@ -242,6 +242,26 @@ async function refreshWaitlistView() {
   }
 }
 
+function waitlistNoteIdentity() {
+  const user = auth.currentUser;
+  return {author: currentStaffName(), authorUid: user?.uid || "", authorEmail: user?.email || ""};
+}
+
+function waitlistNoteAuthor(note, applicant) {
+  const recorded = name => name && !/^(unknown(?: staff)?|not signed in)$/i.test(name.trim());
+  if (recorded(note.author)) return note.author;
+  if (note.authorEmail) return note.authorEmail;
+  const matches = (applicant.activityHistory || []).filter(event =>
+    event.summary === "Waitlist note added" && event.detail === note.text &&
+    Math.abs(Date.parse(event.createdAt) - Date.parse(note.createdAt)) <= 1000);
+  if (matches.length === 1) {
+    const event = matches[0];
+    if (recorded(event.staffName)) return event.staffName;
+    if (event.staffEmail) return event.staffEmail;
+  }
+  return "";
+}
+
 function normalizeWaitlistNotes(notes) {
   if (Array.isArray(notes)) return notes;
 
@@ -620,6 +640,7 @@ async function addWaitlistApplicant() {
     notes: initialNote
       ? [{
           id: crypto.randomUUID(),
+          ...waitlistNoteIdentity(),
           text: initialNote,
           createdAt: new Date().toISOString()
         }]
@@ -740,7 +761,7 @@ function saveInlineEdit(applicantId) {
     applicant.notes = normalizeWaitlistNotes(applicant.notes);
     applicant.notes.unshift({
       id: crypto.randomUUID(),
-      author: typeof currentStaffName === "function" ? currentStaffName() : (auth.currentUser?.email || "Unknown"),
+      ...waitlistNoteIdentity(),
       text: `Offer Given: ${offerNote.trim()}`,
       createdAt: new Date().toISOString()
     });
@@ -1227,7 +1248,7 @@ function addWaitlistNote() {
 
   applicant.notes.unshift({
     id: crypto.randomUUID(),
-    author: typeof currentStaffName === "function" ? currentStaffName() : (auth.currentUser?.email || "Unknown"),
+    ...waitlistNoteIdentity(),
     text,
     createdAt: new Date().toISOString()
   });
@@ -1295,10 +1316,11 @@ function renderNotesModal(applicant) {
     ? notes.map(note => {
         const id=JSON.stringify(String(note.id)).replace(/"/g,'&quot;');
         const editing=editingWaitlistNoteId===note.id;
+        const author=waitlistNoteAuthor(note, applicant);
         return `<li class="note-item" style="display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap">
           <div style="flex:1;min-width:220px">
             ${editing ? `<textarea id="editWaitlistNoteText" rows="4" style="width:100%;box-sizing:border-box">${escapeHtml(note.text)}</textarea>` : `<div>• ${escapeHtml(note.text)}</div>`}
-            <small>Added ${escapeHtml(formatDateTime(note.createdAt))}${note.author?' by '+escapeHtml(note.author):''}</small>
+            <small>Added ${escapeHtml(formatDateTime(note.createdAt))}${author?' by '+escapeHtml(author):' · Author not recorded'}</small>
             ${note.editedAt?`<small style="display:block">Edited ${escapeHtml(formatDateTime(note.editedAt))} by ${escapeHtml(note.editedBy||'Unknown')}</small>`:''}
           </div>
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -1448,7 +1470,7 @@ function buildApplicantActivityHistory(item){
   const stored=normalizeActivityHistory(item.activityHistory);
   const generated=[];
   (item.callInHistory||[]).forEach(record=>generated.push({id:`call-${record.id||record.createdAt}`,type:"Call-In",summary:normalizeCallInStatus(record)||"Call-In Updated",detail:"",staffName:"Recorded call-in",createdAt:record.createdAt||""}));
-  normalizeWaitlistNotes(item.notes).forEach(note=>generated.push({id:`note-${note.id}`,type:"Note",summary:"Note",detail:note.text||"",staffName:note.author||"Unknown",createdAt:note.createdAt||""}));
+  normalizeWaitlistNotes(item.notes).forEach(note=>generated.push({id:`note-${note.id}`,type:"Note",summary:"Note",detail:note.text||"",staffName:waitlistNoteAuthor(note,item)||"Author not recorded",createdAt:note.createdAt||""}));
   const prescreen=(waitlistState.preScreenings||[]).find(r=>r.applicantId===item.id);
   if(prescreen?.startedAt)generated.push({id:`pre-start-${prescreen.id}`,type:"Pre-Screening",summary:"Pre-screening started",detail:prescreen.workflowStatus||"",staffName:prescreen.staffUser||"Staff",createdAt:prescreen.startedAt});
   if(prescreen?.completedAt)generated.push({id:`pre-complete-${prescreen.id}`,type:"Pre-Screening",summary:"Pre-screening completed",detail:prescreen.workflowStatus||prescreen.outcome||"",staffName:prescreen.staffUser||"Staff",createdAt:prescreen.completedAt});
