@@ -70,6 +70,19 @@
     return [...result.values()].sort((a, b) => a.name.localeCompare(b.name, "en-CA"));
   }
 
+  function expectedForDate(history, day, residentId) {
+    let latest = "";
+    let expected = [];
+    for (const [date, rows] of Object.entries(history)) {
+      const selection = rows?.[residentId]?.expectedSubstances;
+      if (date <= day && date > latest && Array.isArray(selection)) {
+        latest = date;
+        expected = selection;
+      }
+    }
+    return expected;
+  }
+
   function worksheetRow(name, entry) {
     const expected = Array.isArray(entry.expectedSubstances) ? entry.expectedSubstances.join(", ") : "";
     const result = entry.result === "-" ? "−" : entry.result || "";
@@ -111,7 +124,7 @@
       .map(details => details.closest("tr").dataset.id));
     tableBody.innerHTML = residents.map(resident => {
       const entry = saved[resident.id] || {};
-      const expected = Array.isArray(entry.expectedSubstances) ? entry.expectedSubstances : [];
+      const expected = expectedForDate(days, day, resident.id);
       const name = escape(resident.name);
       return `<tr data-id="${escape(resident.id)}">
         <td>${name}</td>
@@ -147,7 +160,8 @@
       const document = ref();
       await guard.check(tx);
       const snapshot = await tx.get(document);
-      const previous = snapshot.data()?.days?.[day]?.[resident.id];
+      const history = snapshot.data()?.days || {};
+      const previous = history[day]?.[resident.id];
       const rosterRecord = (guard.data.roster || []).find(row => row?.id === resident.id);
       if (!previous && !wasInPhaseOne(rosterRecord, day, today)) {
         throw new Error("This resident has no Phase 1 roster record for the selected date.");
@@ -155,7 +169,7 @@
 
       let next = value;
       if (field === "expectedSubstances") {
-        const checked = new Set(Array.isArray(previous?.[field]) ? previous[field] : []);
+        const checked = new Set(expectedForDate(history, day, resident.id));
         if (checked.has(value.code) === value.checked) return null;
         if (value.checked) checked.add(value.code);
         else checked.delete(value.code);
