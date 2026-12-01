@@ -32,6 +32,8 @@
   function status(text, error = false) {
     const message = byId("testStatus");
     message.textContent = text;
+    const modalStatus = tableBody.querySelector("dialog[open] .expected-status");
+    if (modalStatus) modalStatus.textContent = text;
     message.classList.toggle("error", error);
   }
 
@@ -102,7 +104,7 @@
   }
 
   function render() {
-    if (pending) return;
+    if (pending || tableBody.querySelector("dialog[open]")) return;
 
     savedDate.innerHTML = '<option value="">Choose a saved date…</option>' +
       Object.keys(days).filter(day => /^\d{4}-\d{2}-\d{2}$/.test(day)).sort().reverse()
@@ -117,11 +119,6 @@
     const residents = residentsForDate(day);
     const active = document.activeElement;
     if (active?.matches("#testRows input[type=text]")) return;
-    const focusedExpected = active?.matches('#testRows input[data-field="expectedSubstances"]')
-      ? {id: active.closest("tr").dataset.id, code: active.value}
-      : null;
-    const open = new Set([...tableBody.querySelectorAll("details[open]")]
-      .map(details => details.closest("tr").dataset.id));
     tableBody.innerHTML = residents.map(resident => {
       const entry = saved[resident.id] || {};
       const expected = expectedForDate(days, day, resident.id);
@@ -135,19 +132,26 @@
           <option value="-" ${entry.result === "-" ? "selected" : ""}>−</option>
         </select></td>
         <td><input type="text" maxlength="200" data-field="testedFor" aria-label="Tested for ${name}" value="${escape(entry.testedFor)}" placeholder="e.g. COC, THC"></td>
-        <td><details class="expected-picker" ${open.has(resident.id) ? "open" : ""}>
-          <summary>${escape(expected.join(", ") || "Select expected")}</summary>
-          <div class="expected-options">
+        <td><button type="button" class="expected-trigger" aria-haspopup="dialog" aria-label="Edit expected substances for ${name}">${escape(expected.join(", ") || "Select expected")}</button>
+          <dialog aria-label="Expected substances for ${name}"><h2>Expected substances</h2><p>${name}</p><div class="expected-options">
             ${substances.map(code => `<label><input type="checkbox" data-field="expectedSubstances" value="${code}" ${expected.includes(code) ? "checked" : ""}> ${code}</label>`).join("")}
           </div>
-        </details></td>
+        <p role="status" class="expected-status"></p><button type="button" class="expected-close">Done</button></dialog></td>
       </tr>`;
     }).join("") || '<tr><td colspan="5">No Phase 1 residents to display for this date.</td></tr>';
-    if (focusedExpected) {
-      const focusedRow = [...tableBody.rows].find(row => row.dataset.id === focusedExpected.id);
-      focusedRow?.querySelector(`input[data-field="expectedSubstances"][value="${focusedExpected.code}"]`)?.focus();
-    }
+
   }
+
+  tableBody.addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (button?.matches(".expected-trigger")) button.nextElementSibling.showModal();
+    if (button?.matches(".expected-close")) button.closest("dialog").close();
+  });
+  tableBody.addEventListener("close", event => {
+    const id = event.target.closest("tr")?.dataset.id;
+    render();
+    [...tableBody.rows].find(row => row.dataset.id === id)?.querySelector(".expected-trigger")?.focus();
+  }, true);
 
   async function saveField(day, resident, field, value) {
     const uid = auth.currentUser?.uid;

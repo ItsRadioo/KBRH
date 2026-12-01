@@ -29,7 +29,11 @@ html body.kbrh-single-sidebar > main.cms-chart-main, main.cms-chart-main {
 .cms-chart input[type=text] { width: 100%; min-width: 130px; box-sizing: border-box; }
 .cms-chart select.positive { background: #fef2f2; color: #b91c1c; border-color: #dc2626; }
 .cms-chart select.negative { background: #f0fdf4; color: #166534; border-color: #16a34a; }
-.expected-picker summary { cursor: pointer; color: #164669; font-weight: 600; padding-block: 4px; }
+.cms-chart dialog { width: min(340px, 88vw); border: 1px solid #ccd7e2; border-radius: 12px; padding: 20px; color: #17314c; }
+.cms-chart dialog::backdrop { background: rgb(18 35 51 / 48%); }
+.cms-chart dialog h2 { margin: 0; }
+.cms-chart .expected-options label { padding: 6px; }
+@media print { dialog, dialog::backdrop { display: none !important; } }
 .expected-options { display: grid; grid-template-columns: repeat(2, minmax(54px, 1fr)); gap: 4px 10px; margin-top: 4px; }
 .expected-options label { display: flex; align-items: center; gap: 5px; margin: 0; cursor: pointer; }
 .cms-status { min-height: 24px; color: #52677d; margin: 12px 0; }
@@ -95,6 +99,6 @@ html body.kbrh-single-sidebar > main.cms-chart-main, main.cms-chart-main {
 <script src="auth.js?v=5.45"></script>
 <script src="data-store.js?v=5.45"></script>
 <script>requireLogin();</script>
-<script src="urine-tests.js?v=5.52"></script>
+<script src="urine-tests.js?v=5.53"></script>
 <script src="chat-floating.js?v=5.40"></script>
 <script src="kbrh-sidebar.js?v=5.43"></script></body></html>

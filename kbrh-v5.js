@@ -76,6 +76,17 @@
     `;
     const hero = main.querySelector(".v5-page-hero");
     hero?.insertAdjacentElement("afterend", strip);
+    if (strip.isConnected) {
+      for (const id of ["incarceratedCount", "repeatApplicantCount"]) {
+        const card = document.getElementById(id)?.closest("article");
+        if (!card) continue;
+        card.className = "v5-kpi";
+        card.querySelector(".waitlist-callin-label").className = "v5-kpi-label";
+        card.querySelector("strong").className = "v5-kpi-value";
+        card.querySelector(".waitlist-callin-detail").className = "v5-kpi-detail";
+        strip.append(card);
+      }
+    }
 
     const update = () => {
       const activeRows = [...document.querySelectorAll("#waitlistBody tr")].filter(r => !r.querySelector("td[colspan]"));
