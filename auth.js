@@ -252,7 +252,34 @@ function notificationEscape(value){return String(value??"").replace(/[&<>"']/g,c
 function initializeKbrhNotifications(user=auth.currentUser){
   if(!user||document.getElementById("kbrhNotificationBell"))return;
   const wrap=document.createElement("div");
+  wrap.id = "kbrhNotificationWidget";
   wrap.className="kbrh-notification-wrap";
+  const widgetStyles = document.createElement("style");
+  widgetStyles.textContent = `
+    .kbrh-notification-wrap{position:fixed;right:18px;bottom:18px;z-index:12000}.kbrh-notification-bell{position:relative;width:52px;height:52px;border-radius:50%;font-size:22px;box-shadow:0 6px 24px #0003}.kbrh-notification-bell span{position:absolute;right:-4px;top:-5px;background:#b91c1c;color:#fff;border-radius:999px;min-width:21px;height:21px;display:grid;place-items:center;font-size:12px;padding:0 4px}.kbrh-notification-panel{position:absolute;right:0;bottom:62px;width:min(430px,calc(100vw - 30px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #ccd3dc;border-radius:14px;box-shadow:0 12px 40px #0004;padding:12px}.kbrh-notification-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #ddd;padding-bottom:8px}.kbrh-notification-item{padding:10px;border-bottom:1px solid #e5e7eb;display:grid;gap:8px}.kbrh-notification-item.unread{background:#fff7ed}.kbrh-notification-item small{display:block;color:#66707c;margin-top:3px}.kbrh-notification-actions{display:flex;gap:10px;align-items:center}
+    body > #kbrhNotificationWidget {
+      position: fixed;
+      inset: auto max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) auto;
+      z-index: 12000;
+      width: 52px;
+      height: 52px;
+      margin: 0;
+    }
+    #kbrhNotificationWidget #kbrhNotificationBell {
+      display: grid;
+      place-items: center;
+      box-sizing: border-box;
+      padding: 0;
+      margin: 0;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+    }
+    #kbrhNotificationWidget #kbrhNotificationPanel { box-sizing: border-box; }
+    #kbrhNotificationWidget [hidden] { display: none !important; }
+    @media print { #kbrhNotificationWidget { display: none !important; } }
+  `;
+  document.head.appendChild(widgetStyles);
   wrap.innerHTML=`<button id="kbrhNotificationBell" class="kbrh-notification-bell" type="button" aria-label="Notifications">🔔<span id="kbrhNotificationCount" hidden>0</span></button><section id="kbrhNotificationPanel" class="kbrh-notification-panel" hidden><div class="kbrh-notification-head"><strong>Notifications</strong><button type="button" id="kbrhNotificationClose">×</button></div><div id="kbrhNotificationList"><p class="hint">Loading…</p></div><button type="button" class="secondary" id="kbrhEnablePushBtn">Enable Browser Alerts</button></section>`;
   document.body.appendChild(wrap);
   const panel=wrap.querySelector("#kbrhNotificationPanel");
