@@ -1,8 +1,13 @@
 const KBRH_PAGE_ALIASES = {"dashboard.html": "index.html", "phase2.html": "roster.html", "roster-archive.html": "roster.html", "meal-print.html": "meal-chores.html", "print.html": "house-chores.html", "bus-passes.html": "bus-pass.html"};
 const KBRH_ADMIN_PAGES = new Set(["audit-log.html","settings.html","staff-accounts.html","system-health.html"]);
-function kbrhPageAllowed(page,profile,user=auth.currentUser){return isKbrhAdmin(user)||(!KBRH_ADMIN_PAGES.has(page)&&(!Array.isArray(profile?.pageAccess)||profile.pageAccess.includes(page)||(profile.pageAccessVersion!==2&&profile.pageAccess.includes(KBRH_PAGE_ALIASES[page]))));}
+function kbrhPageAllowed(page,profile,user=auth.currentUser){
+  if (page === "reintegration.html") {
+    return isKbrhAdmin(user) || (Boolean(user) && profile?.active !== false && !profile?.mustChangePassword &&
+      Array.isArray(profile?.pageAccess) && profile.pageAccess.includes(page));
+  }
+  return isKbrhAdmin(user)||(!KBRH_ADMIN_PAGES.has(page)&&(!Array.isArray(profile?.pageAccess)||profile.pageAccess.includes(page)||(profile.pageAccessVersion!==2&&profile.pageAccess.includes(KBRH_PAGE_ALIASES[page]))));}
 const KBRH_SESSION_KEY = "kbrh.activeStaffSession";
-const KBRH_PAGE_LIST = ["index.html", "dashboard.html", "roster.html", "phase2.html", "roster-archive.html", "waitlist.html", "prescreening.html", "pending-admissions.html", "do-not-readmit.html", "operations.html", "house-chores.html", "meal-chores.html", "meal-print.html", "print.html", "electronics-turn-in.html", "digital-logbook.html", "assignment-board.html", "chore-checks.html", "bed-readiness.html", "bus-passes.html", "bus-pass.html", "tool-signout.html", "staff-list.html", "staff-profile.html", "chat.html", "incident-report.html", "verbalwarning.html", "writeups.html", "charts.html", "urine-tests.html", "reports.html", "weekend-menu-builder.html", "audit-log.html", "settings.html", "staff-accounts.html", "system-health.html"];
+const KBRH_PAGE_LIST = ["index.html", "dashboard.html", "reintegration.html", "roster.html", "phase2.html", "roster-archive.html", "waitlist.html", "prescreening.html", "pending-admissions.html", "do-not-readmit.html", "operations.html", "house-chores.html", "meal-chores.html", "meal-print.html", "print.html", "electronics-turn-in.html", "digital-logbook.html", "assignment-board.html", "chore-checks.html", "bed-readiness.html", "bus-passes.html", "bus-pass.html", "tool-signout.html", "staff-list.html", "staff-profile.html", "chat.html", "incident-report.html", "verbalwarning.html", "writeups.html", "charts.html", "urine-tests.html", "reports.html", "weekend-menu-builder.html", "audit-log.html", "settings.html", "staff-accounts.html", "system-health.html"];
 let kbrhStaffProfile = null;
 let kbrhStaffProfilePromise = null;
 

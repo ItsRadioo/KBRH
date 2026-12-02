@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reintegration Registration | KBRH</title>
+  <link rel="stylesheet" href="style.css?v=5.40">
+  <link rel="stylesheet" href="repair-5.40.css?v=5.45">
+  <style>
+    .reintegration-panel { grid-column: 1 / -1; min-width: 0; }
+    .reintegration-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 215px), 1fr)); gap: 16px; border: 0; padding: 0; margin: 0 0 16px; }
+    .reintegration-fields label { display: grid; gap: 6px; margin: 0; }
+    .reintegration-fields input { box-sizing: border-box; min-width: 0; width: 100%; }
+    .reintegration-table { overflow-x: auto; }
+    #registrationStatus:empty { display: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="kbrh-page-title"><h1>Reintegration Registration</h1></div>
+    <section class="card reintegration-panel" aria-labelledby="registerHeading">
+      <h2 id="registerHeading">Register an applicant</h2>
+      <form id="registrationForm" method="post" autocomplete="off">
+        <fieldset id="registrationFields" class="reintegration-fields" disabled>
+          <label>First name <input name="firstName" maxlength="100" required></label>
+          <label>Last name <input name="lastName" maxlength="100" required></label>
+          <label>Date of birth <input id="dateOfBirth" name="dateOfBirth" type="date" min="0001-01-01" required></label>
+          <label>Best contact number <input name="contactNumber" type="tel" maxlength="40" required></label>
+        </fieldset>
+        <button id="saveRegistration" type="submit" disabled>Save registration</button>
+        <p id="registrationStatus" role="status"></p>
+      </form>
+    </section>
+    <section class="card reintegration-panel" aria-labelledby="registrationsHeading">
+      <h2 id="registrationsHeading">Registered applicants</h2>
+      <p id="registrationsStatus" role="status">Loading registrations…</p>
+      <div id="registrationsTable" class="reintegration-table" hidden>
+        <table>
+          <thead><tr><th scope="col">First name</th><th scope="col">Last name</th><th scope="col">Date of birth</th><th scope="col">Best contact number</th></tr></thead>
+          <tbody id="registrationsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+  <script src="firebase-config.js?v=5.40"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+  <script src="date-defaults.js?v=5.40"></script>
+  <script src="storage-codec.js?v=5.45"></script>
+  <script src="storage-client.js?v=5.48"></script>
+  <script src="auth.js?v=5.45"></script>
+  <script>requireLogin();</script>
+  <script src="reintegration.js"></script>
+  <script src="kbrh-sidebar.js?v=5.43"></script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 (()=>{
  const groups=[
- ['MAIN','house',[['dashboard.html','Dashboard','layout-dashboard'],['waitlist.html','Waitlist','list'],['digital-logbook.html','Log Book','book-open']]],
+ ['MAIN','house',[['dashboard.html','Dashboard','layout-dashboard'],['waitlist.html','Waitlist','list'],['reintegration.html','Reintegration Registration','user-plus'],['digital-logbook.html','Log Book','book-open']]],
  ['ADMISSIONS','clipboard-check',[['prescreening.html','Prescreening','clipboard-check'],['pending-admissions.html','Pending Admission','user-plus'],['do-not-readmit.html','Do Not Readmit','shield-alert']]],
  ['RESIDENTS','users',[['roster.html','Phase 1','users'],['phase2.html','Phase 2','users'],['roster-archive.html','Resident Archive','archive']]],
  ['HOUSE OPERATIONS','calendar-days',[['operations.html','Daily Operations','calendar'],['assignment-board.html','Assignment Board','layout-grid'],['bed-readiness.html','Bed Readiness','check-square'],['bus-passes.html','Bus Passes','ticket'],['tool-signout.html','Tool Signout','wrench']]],
