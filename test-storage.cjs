@@ -124,7 +124,7 @@ async function edit(transform,actor=staff){const old=await api.read(),state=code
   await edit(s=>s.roster.push({id:'expired',firstName:'Synthetic',archived:true,archivedAt:'2020-01-01',dischargedAt:'2020-01-01'}));await api.enforceRetention();assert.ok(!(await api.read()).state.roster.some(r=>r.id==='expired'));const backup=await db.doc('kbrhRetentionBackups/'+await codec.hash('expired')).get();assert.equal(backup.data().record.id,'expired');
  });
  const {initializeTestEnvironment,assertFails,assertSucceeds}=require('@firebase/rules-unit-testing');
- const {doc,setDoc,deleteDoc,getDoc}=require('firebase/firestore');
+ const {doc,setDoc,deleteDoc,getDoc,getDocs,collection,serverTimestamp}=require('firebase/firestore');
  const env=await initializeTestEnvironment({projectId,firestore:{host:'127.0.0.1',port:8089,rules:require('node:fs').readFileSync('firestore.rules','utf8')}});
  for(const [uid,email] of [['staff','attendant@kbrh.local'],['admin','admin@kbrh.local'],['intake','intake@kbrh.local']]){
   const client=env.authenticatedContext(uid,{email}).firestore();
@@ -133,5 +133,34 @@ async function edit(transform,actor=staff){const old=await api.read(),state=code
   await check('Authenticated staff can read core state for '+email,async()=>assertSucceeds(getDoc(doc(client,'kbrh/choreTracker'))));
  }
  const anon=env.unauthenticatedContext().firestore();await check('Anonymous users cannot read core state',async()=>assertFails(getDoc(doc(anon,'kbrh/choreTracker'))));
+ await check('Reintegration registrations enforce staff page access and require the four intake fields', async () => {
+  const pageAccess = ['reintegration.html'];
+  await env.withSecurityRulesDisabled(async context => {
+   await setDoc(doc(context.firestore(), 'kbrh/staffProfiles'), {profiles: {
+    worker: {active: true, pageAccess},
+    inactive: {active: false, pageAccess},
+    reset: {active: true, mustChangePassword: true, pageAccess},
+    other: {active: true, pageAccess: ['waitlist.html']},
+   }});
+  });
+  const path = 'kbrhReintegrationRegistrations';
+  const worker = env.authenticatedContext('worker', {email: 'worker@kbrh.local'}).firestore();
+  const administrator = env.authenticatedContext('admin', {email: 'admin@kbrh.local'}).firestore();
+  const valid = {firstName: 'Sample', lastName: 'Applicant', dateOfBirth: '1990-01-02',
+   contactNumber: '(705) 555-0123', createdAt: serverTimestamp()};
+  const registration = doc(worker, path, 'sample');
+  await assertSucceeds(setDoc(registration, valid));
+  assert.equal((await assertSucceeds(getDocs(collection(administrator, path)))).size, 1);
+  await assertFails(setDoc(registration, {...valid, lastName: 'Edited'}));
+  await assertFails(setDoc(doc(worker, path, 'extra-field'), {...valid, notes: 'Extra field'}));
+  await assertFails(setDoc(doc(worker, path, 'bad-phone'), {...valid, contactNumber: 'ABC'}));
+  await assertFails(setDoc(doc(worker, path, 'bad-date'), {...valid, dateOfBirth: '01/02/1990'}));
+  const restricted = ['other', 'inactive', 'reset', 'no-profile'].map(uid =>
+   env.authenticatedContext(uid, {email: uid + '@kbrh.local'}).firestore());
+  for (const client of [anon, ...restricted]) {
+   await assertFails(getDocs(collection(client, path)));
+   await assertFails(setDoc(doc(client, path, 'unauthorized'), valid));
+  }
+ });
  await env.cleanup();console.log(`${passed} storage checks passed`);await db.terminate();
 })().catch(async e=>{console.error(e);process.exitCode=1;await db.terminate();});
