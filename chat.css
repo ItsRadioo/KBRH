@@ -51,3 +51,8 @@ html.kbrh-chat-embedded,html.kbrh-chat-embedded body.page-staff-chat{height:100%
 html.kbrh-chat-embedded .kbrh-page-title{display:none}
 html.kbrh-chat-embedded body.page-staff-chat>main.staff-chat-page{height:100dvh!important;padding:8px!important;gap:0!important}
 html.kbrh-chat-embedded .staff-chat-page .chat-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(130px,30%) minmax(0,1fr);gap:8px}
+
+html.kbrh-chat-embedded .staff-chat-page .chat-workspace { grid-template-rows: minmax(0, 1fr); }
+html.kbrh-chat-embedded:not(.kbrh-chat-thread) .chat-main,
+html.kbrh-chat-thread .chat-side { display: none; }
+html.kbrh-chat-thread .chat-compose textarea { font-size: 16px; }
