@@ -20,12 +20,32 @@
 <h2>Registrations and attendance</h2>
 <label>Session date <input id="attendanceDate" type="date" required></label>
 <p id="attendanceStatus" role="status"></p>
-<div class="table-wrap" style="overflow:auto"><table><thead><tr><th>First name</th><th>Last name</th><th>Date of birth</th><th>Contact</th><th>Present</th></tr></thead><tbody id="aftercareRows"></tbody></table></div>
+<div class="table-wrap" style="overflow:auto"><table><thead><tr><th>First name</th><th>Last name</th><th>Date of birth</th><th>Contact</th><th>Present</th><th>Intake</th></tr></thead><tbody id="aftercareRows"></tbody></table></div>
 </div></section></main>
+<dialog id="intakeDialog" aria-labelledby="intakeTitle" style="box-sizing:border-box;width:min(640px,calc(100% - 24px));max-height:88dvh;overflow:auto">
+<h2 id="intakeTitle">Private Aftercare intake</h2>
+<p id="intakeParticipant"></p>
+<p>Start a new group each cycle. Ask these questions privately. Help with urgent needs as they arise, even if the related session is weeks away.</p>
+<label>Cycle start date <input id="intakeCycle" type="date" required></label>
+<form id="intakeForm">
+<fieldset id="intakeFields" disabled>
+<label style="display:block;margin:12px 0">What is your current housing situation? Is there anything you need help with?<textarea name="housing" maxlength="2000" rows="2" style="display:block;width:100%;box-sizing:border-box;font-size:16px"></textarea></label>
+<label style="display:block;margin:12px 0">Do you have reliable access to enough food?<textarea name="food" maxlength="2000" rows="2" style="display:block;width:100%;box-sizing:border-box;font-size:16px"></textarea></label>
+<label style="display:block;margin:12px 0">Do you have income or benefits? Would you like help applying for support?<textarea name="income" maxlength="2000" rows="2" style="display:block;width:100%;box-sizing:border-box;font-size:16px"></textarea></label>
+<label style="display:block;margin:12px 0">How will you get to sessions? Do you need bus passes or other transportation help?<textarea name="transportation" maxlength="2000" rows="2" style="display:block;width:100%;box-sizing:border-box;font-size:16px"></textarea></label>
+<label style="display:block;margin:12px 0">What accommodations would help you participate?<textarea name="accessibility" maxlength="2000" rows="2" style="display:block;width:100%;box-sizing:border-box;font-size:16px"></textarea></label>
+<label style="display:block;margin:12px 0">How and when is it safe to contact you? Can we leave a message?<textarea name="contact" maxlength="2000" rows="2" style="display:block;width:100%;box-sizing:border-box;font-size:16px"></textarea></label>
+<label style="display:block;margin:12px 0">Are there urgent needs? Record any help provided and next steps.<textarea name="followUp" maxlength="2000" rows="2" style="display:block;width:100%;box-sizing:border-box;font-size:16px"></textarea></label>
+<button type="submit">Save intake</button>
+</fieldset>
+</form>
+<p id="intakeStatus" role="status"></p>
+<button id="closeIntake" type="button">Close</button>
+</dialog>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=5.40"></script>
 <script src="auth.js?v=5.45"></script><script>requireLogin();</script>
-<script src="date-defaults.js?v=5.40"></script><script src="aftercare.js?v=2"></script><script src="kbrh-sidebar.js?v=5.60"></script>
+<script src="date-defaults.js?v=5.40"></script><script src="aftercare.js?v=3"></script><script src="kbrh-sidebar.js?v=5.60"></script>
 </body></html>

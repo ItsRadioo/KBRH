@@ -64,6 +64,57 @@
     }
   });
 
+  const intakeDialog = document.getElementById("intakeDialog");
+  const intakeCycle = document.getElementById("intakeCycle");
+  const intakeForm = document.getElementById("intakeForm");
+  const intakeFields = document.getElementById("intakeFields");
+  const intakeStatus = document.getElementById("intakeStatus");
+  const intakeKeys = ["housing","food","income","transportation","accessibility","contact","followUp"];
+  let intakeRegistration = "";
+  let loadVersion = 0;
+  const intakeRef = () => collection.doc(intakeRegistration).collection("intakes").doc(intakeCycle.value);
+
+  document.getElementById("closeIntake").onclick = () => intakeDialog.close();
+  intakeDialog.addEventListener("close", () => {
+    loadVersion++;
+    intakeForm.reset();
+  });
+  intakeCycle.addEventListener("change", async () => {
+    const version = ++loadVersion;
+    intakeForm.reset();
+    intakeFields.disabled = true;
+    intakeStatus.textContent = "Choose the start date of the program cycle.";
+    if (!intakeCycle.value || !intakeRegistration) return;
+    intakeStatus.textContent = "Loading intake…";
+    try {
+      const snapshot = await intakeRef().get({source:"server"});
+      if (version !== loadVersion) return;
+      const answers = snapshot.data() || {};
+      for (const key of intakeKeys) intakeForm.elements[key].value = answers[key] || "";
+      intakeStatus.textContent = snapshot.exists ? "Saved intake loaded." : "New intake for this cycle.";
+      intakeFields.disabled = false;
+    } catch (_) {
+      if (version === loadVersion) intakeStatus.textContent = "Intake could not be loaded.";
+    }
+  });
+  intakeForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!canSave || !intakeCycle.value || intakeFields.disabled) return;
+    const ref = intakeRef();
+    const version = loadVersion;
+    const answers = Object.fromEntries(intakeKeys.map(key => [key, intakeForm.elements[key].value.trim()]));
+    intakeFields.disabled = intakeCycle.disabled = true;
+    try {
+      await ref.set(answers);
+      if (version === loadVersion) intakeStatus.textContent = "Intake saved.";
+    } catch (_) {
+      if (version === loadVersion) intakeStatus.textContent = "Intake could not be saved. Try again.";
+    } finally {
+      intakeCycle.disabled = false;
+      if (version === loadVersion) intakeFields.disabled = false;
+    }
+  });
+
   let unsubscribe;
   let canSave = false;
 
@@ -74,6 +125,7 @@
     content.hidden = true;
     rows.replaceChildren();
     canSave = false;
+    if (intakeDialog.open) intakeDialog.close();
     if (!user) return;
     unsubscribe = collection.orderBy("lastName").onSnapshot({includeMetadataChanges:true}, snapshot => {
       if (snapshot.metadata.fromCache) return;
@@ -91,6 +143,18 @@
         box.dataset.registration = doc.id;
         box.setAttribute("aria-label", "Present: " + person.firstName + " " + person.lastName);
         row.insertCell().append(box);
+        const intake = document.createElement("button");
+        intake.type = "button";
+        intake.textContent = "Intake";
+        intake.onclick = () => {
+          intakeRegistration = doc.id;
+          intakeCycle.value = "";
+          intakeFields.disabled = true;
+          intakeStatus.textContent = "Choose the start date of the program cycle.";
+          document.getElementById("intakeParticipant").textContent = person.firstName + " " + person.lastName;
+          intakeDialog.showModal();
+        };
+        row.insertCell().append(intake);
       });
       if (firstLoad) loadAttendance();
       else renderAttendance();
@@ -100,6 +164,7 @@
       content.hidden = true;
       rows.replaceChildren();
       canSave = false;
+    if (intakeDialog.open) intakeDialog.close();
       status.textContent = "Aftercare registrations are unavailable for this account.";
     });
   });

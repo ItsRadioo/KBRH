@@ -23,6 +23,20 @@ service cloud.firestore {
         request.resource.data.dob is string && request.resource.data.dob.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') &&
         request.resource.data.contact is string && request.resource.data.contact.size() > 0 && request.resource.data.contact.size() <= 100;
     }
+    match /kbrhAftercareRegistrations/{registrationId}/intakes/{cycleStart} {
+      allow get: if aftercareStaff();
+      allow create, update: if aftercareStaff() &&
+        cycleStart.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') &&
+        exists(/databases/$(database)/documents/kbrhAftercareRegistrations/$(registrationId)) &&
+        request.resource.data.keys().hasOnly(['housing', 'food', 'income', 'transportation', 'accessibility', 'contact', 'followUp']) &&
+        request.resource.data.housing is string && request.resource.data.housing.size() <= 2000 &&
+        request.resource.data.food is string && request.resource.data.food.size() <= 2000 &&
+        request.resource.data.income is string && request.resource.data.income.size() <= 2000 &&
+        request.resource.data.transportation is string && request.resource.data.transportation.size() <= 2000 &&
+        request.resource.data.accessibility is string && request.resource.data.accessibility.size() <= 2000 &&
+        request.resource.data.contact is string && request.resource.data.contact.size() <= 2000 &&
+        request.resource.data.followUp is string && request.resource.data.followUp.size() <= 2000;
+    }
     match /kbrhAftercareAttendance/{day}/present/{registrationId} {
       allow read, delete: if aftercareStaff();
       allow create, update: if aftercareStaff() &&
