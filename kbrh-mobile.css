@@ -1,0 +1,77 @@
+html body.kbrh-single-sidebar > main {
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 12px !important;
+}
+body.kbrh-single-sidebar > main > * {
+  grid-column: 1 / -1 !important;
+  align-self: start;
+}
+body.kbrh-single-sidebar main :is(.table-wrap, .table-scroll, .chart-table-wrap, .cms-table-wrap) {
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+body.kbrh-single-sidebar main :is(.table-wrap, .table-scroll, .chart-table-wrap, .cms-table-wrap) > table {
+  min-width: max-content;
+  table-layout: auto;
+}
+body.kbrh-single-sidebar main :is(td,th) button {
+  white-space: nowrap;
+}
+body.kbrh-single-sidebar .button-row {
+  flex-wrap: wrap;
+}
+body.kbrh-single-sidebar :is(input:not([type]), input[type=text], input[type=tel], select, textarea) {
+  max-width: 100%;
+  font-size: max(16px, 1em);
+}
+body.kbrh-single-sidebar .modal-card {
+  max-width: calc(100vw - 24px);
+  max-height: 90dvh;
+  overflow-y: auto;
+}
+body.page-prescreening main > .page-action-card,
+body.page-prescreening main > .page-action-card .card-heading-row,
+body.page-prescreening #prescreenSummary {
+  min-height: 0 !important;
+  height: auto !important;
+}
+body.page-prescreening main > .page-action-card .card-heading-row {
+  display: block !important;
+}
+body.page-prescreening .prescreen-applicants table {
+  min-width: 0 !important;
+}
+.prescreen-applicants thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.prescreen-applicants :is(table, tbody, tr) {
+  display: block;
+  width: 100%;
+}
+.prescreen-applicants tbody tr {
+  padding: 12px;
+  border-bottom: 1px solid #dbe3ee;
+}
+.prescreen-applicants tbody td {
+  display: block;
+  padding: 5px 0 !important;
+  border: 0 !important;
+  overflow-wrap: break-word;
+}
+.prescreen-applicants tbody td[data-label]::before {
+  content: attr(data-label);
+  display: block;
+  color: #526277;
+  font-size: .8rem;
+  font-weight: 650;
+}
+.prescreen-applicants tbody button {
+  width: 100%;
+  min-height: 44px;
+}

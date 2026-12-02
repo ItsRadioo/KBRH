@@ -43,7 +43,7 @@ function renderList(){
   $("prescreenApplicantBody").innerHTML=applicants.length?applicants.map(a=>{
     const r=getRecord(a.id); const status=applicantPrescreenStatus(a);
     const cls=status==="Completed"?"status-completed":status==="In Progress"?"status-progress":"status-not-started";
-    return `<tr><td><strong>${esc(applicantName(a))}</strong></td><td>${esc(a.contact||a.phone||"—")}</td><td>${esc(a.dateApplied||"—")}</td><td><span class="prescreen-status ${cls}">${esc(status)}</span>${r?.workflowStatus?`<div class="hint">${esc(r.workflowStatus)}</div>`:""}</td><td>${esc(formatDateTime(r?.updatedAt||r?.completedAt||r?.startedAt))}</td><td><button type="button" onclick="openPrescreen('${a.id}')">${status==="Not Started"?"Start":status==="Completed"?"View / Edit":"Continue"}</button></td></tr>`;
+    return `<tr role="row"><td role="cell"><strong>${esc(applicantName(a))}</strong></td><td role="cell" data-label="Phone">${esc(a.contact||a.phone||"—")}</td><td role="cell" data-label="Date Applied">${esc(a.dateApplied||"—")}</td><td role="cell" data-label="Pre-Screening Status"><span class="prescreen-status ${cls}">${esc(status)}</span>${r?.workflowStatus?`<div class="hint">${esc(r.workflowStatus)}</div>`:""}</td><td role="cell" data-label="Last Updated">${esc(formatDateTime(r?.updatedAt||r?.completedAt||r?.startedAt))}</td><td role="cell"><button type="button" onclick="openPrescreen('${a.id}')">${status==="Not Started"?"Start":status==="Completed"?"View / Edit":"Continue"}</button></td></tr>`;
   }).join(""):`<tr><td colspan="6" class="empty">No active waitlist applicants are currently marked Offer Given.</td></tr>`;
 }
 

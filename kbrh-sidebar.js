@@ -189,9 +189,15 @@
     .page-roster .p2-field strong{overflow-wrap:anywhere}
     .page-roster .p2-actions,.page-roster .p1-status-flags{grid-column:1/-1}
   }
+
   @media print{body.kbrh-single-sidebar{padding-left:0!important}#kbrh-sidebar,#kbrh-sidebar-edge-toggle{display:none!important}}
   `;
   document.head.append(css);
+  const phoneLayout = document.createElement('link');
+  phoneLayout.rel = 'stylesheet';
+  phoneLayout.href = 'kbrh-mobile.css?v=1';
+  phoneLayout.media = 'screen and (max-width: 800px)';
+  document.head.append(phoneLayout);
   document.body.classList.remove('kbrh-sidebar-layout','v5-sidebar-collapsed','kbrh-nav-open');
   document.body.classList.add('kbrh-single-sidebar');document.body.style.setProperty('--v5-sidebar','0px','important');
   const read=()=>{try{return localStorage.getItem(KEY)==='1'}catch{return false}};
