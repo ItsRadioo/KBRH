@@ -96,6 +96,7 @@ async function loadAccounts() {
     staffAccounts = (result.data.accounts || []).map(a=>({...a,pageAccess:profiles[a.uid]?.pageAccess,pageAccessVersion:profiles[a.uid]?.pageAccessVersion,primaryPhone:profiles[a.uid]?.primaryPhone||profiles[a.uid]?.phone||""}));
     setServiceState("online", "Account service online");
     renderAccounts();
+    loadAftercareAccess();
   } catch (error) {
     console.error(error);
     setServiceState("offline", "Account service unavailable");
@@ -232,4 +233,42 @@ document.querySelectorAll("[data-access-action][data-access-target]").forEach(bu
     const checked = button.dataset.accessAction === "all";
     grid.querySelectorAll('input[type="checkbox"]').forEach(input => { input.checked = checked; });
   });
+});
+
+const aftercareForm = document.getElementById("aftercareAccessForm");
+const aftercareSelect = document.getElementById("aftercareStaff");
+const aftercareStatus = document.getElementById("aftercareAccessStatus");
+const aftercareSave = aftercareForm.querySelector("button");
+const aftercareAccess = () => db.collection("kbrhAftercareAccess").doc("current");
+
+async function loadAftercareAccess() {
+  try {
+    const assigned = (await aftercareAccess().get({source:"server"})).data()?.staffUid || "";
+    aftercareSelect.replaceChildren(new Option("No additional staff", ""));
+    for (const account of staffAccounts) {
+      if (!account.disabled && !isKbrhAdmin(account)) {
+        aftercareSelect.add(new Option(account.name || account.email, account.uid));
+      }
+    }
+    if (assigned && ![...aftercareSelect.options].some(option => option.value === assigned)) {
+      aftercareSelect.add(new Option("Assigned account unavailable", assigned));
+    }
+    aftercareSelect.value = assigned;
+    aftercareSave.disabled = aftercareSelect.disabled = false;
+  } catch (error) {
+    aftercareStatus.textContent = "Aftercare access could not be loaded.";
+  }
+}
+
+aftercareForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  aftercareSave.disabled = true;
+  try {
+    await aftercareAccess().set({staffUid: aftercareSelect.value});
+    aftercareStatus.textContent = "Aftercare access saved.";
+  } catch (error) {
+    aftercareStatus.textContent = "Aftercare access could not be saved.";
+  } finally {
+    aftercareSave.disabled = false;
+  }
 });

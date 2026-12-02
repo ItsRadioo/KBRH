@@ -81,6 +81,21 @@
     nav.querySelectorAll('details').forEach(group=>{if(!group.querySelector('a'))group.remove();});
     applySearch();
   };
+  if (typeof auth !== 'undefined') auth.onAuthStateChanged(async user => {
+    if (!user) return;
+    try {
+      const manager = isKbrhAdmin(user);
+      const assigned = manager ? "" : (await db.collection('kbrhAftercareAccess').doc('current').get({source:'server'})).data()?.staffUid;
+      if (auth.currentUser?.uid !== user.uid || (!manager && assigned !== user.uid)) return;
+      const admissionLinks = nav.querySelector('[data-section="ADMISSIONS"] .kbrh-nav-items');
+      if (admissionLinks && !admissionLinks.querySelector('[href="aftercare.html"]')) {
+        admissionLinks.insertAdjacentHTML('beforeend', link(['aftercare.html','Aftercare Registration','clipboard-check']));
+        applySearch();
+      }
+    } catch (_) {
+      // The restricted access document is unavailable to unassigned staff.
+    }
+  });
   filterAccess();document.addEventListener('kbrhStaffProfileReady',filterAccess);window.addEventListener('kbrhStaffProfileReady',filterAccess);
   document.querySelectorAll('.v5-sidebar-toggle,#kbrh-menu-toggle,header .app-nav').forEach(el=>el.remove());
   const toggle=document.createElement('button');

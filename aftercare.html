@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aftercare Registration | KBRH</title><link rel="stylesheet" href="style.css?v=5.40">
+<style>
+#aftercareForm { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; max-width:650px }
+#aftercareForm label { display:grid; gap:5px; min-width:0 }
+#aftercareForm input { box-sizing:border-box; width:100%; font-size:16px }
+#aftercareForm button { justify-self:start }
+@media(max-width:600px){#aftercareForm{grid-template-columns:minmax(0,1fr)}}
+</style></head><body><main>
+<section class="card wide"><h1>Aftercare Registration</h1><p id="registrationStatus" role="status">Checking access…</p>
+<div id="aftercareContent" hidden>
+<form id="aftercareForm">
+<label>First name<input name="firstName" required maxlength="100" autocomplete="off"></label>
+<label>Last name<input name="lastName" required maxlength="100" autocomplete="off"></label>
+<label>Date of birth<input name="dob" type="date" required></label>
+<label>Best contact number<input name="contact" type="tel" required maxlength="100" autocomplete="off"></label>
+<button type="submit">Register</button>
+</form>
+<h2>Registrations</h2>
+<div class="table-wrap" style="overflow:auto"><table><thead><tr><th>First name</th><th>Last name</th><th>Date of birth</th><th>Contact</th></tr></thead><tbody id="aftercareRows"></tbody></table></div>
+</div></section></main>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=5.40"></script>
+<script src="auth.js?v=5.45"></script><script>requireLogin();</script>
+<script src="aftercare.js"></script><script src="kbrh-sidebar.js?v=5.60"></script>
+</body></html>

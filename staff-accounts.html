@@ -2063,7 +2063,14 @@ html body.kbrh-single-sidebar:not(.page-login):not(.page-print):not(.page-meal-p
       </table>
     </div>
   </section>
-</main>
+<section class="card wide">
+  <h2>Aftercare access</h2>
+  <form id="aftercareAccessForm">
+    <label>Assigned staff member <select id="aftercareStaff" disabled></select></label>
+    <button type="submit" disabled>Save Aftercare access</button>
+    <p id="aftercareAccessStatus" role="status"></p>
+  </form>
+</section></main>
 
 <div id="accountEditModal" class="modal-backdrop hidden" aria-hidden="true">
   <div class="modal-card account-edit-modal" role="dialog" aria-modal="true" aria-labelledby="accountEditTitle">
@@ -2101,7 +2108,7 @@ html body.kbrh-single-sidebar:not(.page-login):not(.page-print):not(.page-meal-p
 @media(max-width:950px){.page-access-grid,.account-edit-modal .page-access-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.page-access-grid,.account-edit-modal .page-access-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
-<script src="staff-accounts.js?v=5.40"></script>
+<script src="staff-accounts.js?v=5.60"></script>
 <script src="kbrh-v5.js?v=5.40"></script>
 <script src="chat-floating.js?v=5.40"></script><script src="kbrh-sidebar.js?v=5.43"></script></body>
 </html>

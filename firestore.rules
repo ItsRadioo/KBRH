@@ -1,6 +1,28 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function aftercareManager() {
+      return request.auth != null && request.auth.token.email in ['admin@kbrh.local', 'executivedirector@kbrh.local'];
+    }
+    function aftercareStaff() {
+      return aftercareManager() || (request.auth != null &&
+        get(/databases/$(database)/documents/kbrhAftercareAccess/current).data.staffUid == request.auth.uid);
+    }
+    match /kbrhAftercareAccess/current {
+      allow get: if aftercareStaff();
+      allow create, update: if aftercareManager() &&
+        request.resource.data.keys().hasOnly(['staffUid']) &&
+        request.resource.data.staffUid is string;
+    }
+    match /kbrhAftercareRegistrations/{registrationId} {
+      allow read: if aftercareStaff();
+      allow create: if aftercareStaff() &&
+        request.resource.data.keys().hasOnly(['firstName', 'lastName', 'dob', 'contact']) &&
+        request.resource.data.firstName is string && request.resource.data.firstName.size() > 0 && request.resource.data.firstName.size() <= 100 &&
+        request.resource.data.lastName is string && request.resource.data.lastName.size() > 0 && request.resource.data.lastName.size() <= 100 &&
+        request.resource.data.dob is string && request.resource.data.dob.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}') &&
+        request.resource.data.contact is string && request.resource.data.contact.size() > 0 && request.resource.data.contact.size() <= 100;
+    }
     match /kbrh/choreTracker { allow read: if request.auth != null; allow write: if false; }
     match /kbrh/staffProfiles {
       allow read: if request.auth != null;
