@@ -115,28 +115,38 @@
     }
   });
 
-  let unsubscribe;
-  let canSave = false;
+  const showArchived = document.getElementById("showArchived");
+  const actionStatus = document.getElementById("applicantActionStatus");
+  const heading = document.getElementById("registrationHeading");
+  const cancelEdit = document.getElementById("cancelRegistrationEdit");
+  const submit = form.querySelector('[type="submit"]');
+  let registrations = [];
+  let editId = "";
 
-  auth.onAuthStateChanged(user => {
-    unsubscribe?.();
-    stopAttendance?.();
-    ready = false;
-    content.hidden = true;
-    rows.replaceChildren();
-    canSave = false;
-    if (intakeDialog.open) intakeDialog.close();
-    if (!user) return;
-    unsubscribe = collection.orderBy("lastName").onSnapshot({includeMetadataChanges:true}, snapshot => {
-      if (snapshot.metadata.fromCache) return;
-      content.hidden = false;
-      const firstLoad = !canSave;
-      canSave = true;
-      if (status.textContent === "Checking access…") status.textContent = "";
+  function resetEdit() {
+    editId = "";
+    form.reset();
+    heading.textContent = "New registration";
+    submit.textContent = "Register";
+    cancelEdit.hidden = true;
+  }
+
+  async function changeStatus(doc, next) {
+    try {
+      await doc.ref.update({status: next});
+      if (editId === doc.id && next === "deleted") resetEdit();
+      actionStatus.textContent = {archived:"Applicant archived.", active:"Applicant restored.", deleted:"Applicant deleted from the lists."}[next];
+    } catch (_) {
+      actionStatus.textContent = "Could not update the applicant. Try again.";
+    }
+  }
+
+  function renderRegistrations() {
       rows.replaceChildren();
-      snapshot.forEach(doc => {
-        const row = rows.insertRow();
+      registrations.forEach(doc => {
         const person = doc.data();
+        if (person.status === "deleted" || (person.status === "archived") !== showArchived.checked) return;
+        const row = rows.insertRow();
         for (const field of fields) row.insertCell().textContent = person[field];
         const box = document.createElement("input");
         box.type = "checkbox";
@@ -155,7 +165,59 @@
           intakeDialog.showModal();
         };
         row.insertCell().append(intake);
+        const actions = row.insertCell();
+        const addAction = (label, action) => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.textContent = label;
+          button.onclick = action;
+          actions.append(button);
+        };
+        addAction("Edit", () => {
+          editId = doc.id;
+          for (const field of fields) form.elements[field].value = person[field];
+          heading.textContent = "Edit registration";
+          submit.textContent = "Save changes";
+          cancelEdit.hidden = false;
+          form.elements.firstName.focus();
+        });
+        const archived = person.status === "archived";
+        addAction(archived ? "Restore" : "Archive", () => changeStatus(doc, archived ? "active" : "archived"));
+        addAction("Delete", () => {
+          if (confirm("Delete " + person.firstName + " " + person.lastName + " from the applicant lists? Existing intake and attendance records will be retained.")) {
+            changeStatus(doc, "deleted");
+          }
+        });
       });
+
+    renderAttendance();
+  }
+
+  cancelEdit.onclick = resetEdit;
+  showArchived.onchange = renderRegistrations;
+
+  let unsubscribe;
+  let canSave = false;
+
+  auth.onAuthStateChanged(user => {
+    unsubscribe?.();
+    stopAttendance?.();
+    ready = false;
+    content.hidden = true;
+    rows.replaceChildren();
+    registrations = [];
+    resetEdit();
+    canSave = false;
+    if (intakeDialog.open) intakeDialog.close();
+    if (!user) return;
+    unsubscribe = collection.orderBy("lastName").onSnapshot({includeMetadataChanges:true}, snapshot => {
+      if (snapshot.metadata.fromCache) return;
+      content.hidden = false;
+      const firstLoad = !canSave;
+      canSave = true;
+      if (status.textContent === "Checking access…") status.textContent = "";
+      registrations = snapshot.docs;
+      renderRegistrations();
       if (firstLoad) loadAttendance();
       else renderAttendance();
     }, () => {
@@ -180,8 +242,9 @@
     const button = form.querySelector("button");
     button.disabled = true;
     try {
-      await collection.add(registration);
-      form.reset();
+      if (editId) await collection.doc(editId).update(registration);
+      else await collection.add(registration);
+      resetEdit();
       status.textContent = "Registration saved.";
     } catch (error) {
       status.textContent = "Registration could not be saved.";

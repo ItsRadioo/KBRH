@@ -10,17 +10,20 @@
 </style></head><body><main>
 <section class="card wide"><h1>Aftercare Registration</h1><p id="registrationStatus" role="status">Checking access…</p>
 <div id="aftercareContent" hidden>
+<h2 id="registrationHeading">New registration</h2>
 <form id="aftercareForm">
 <label>First name<input name="firstName" required maxlength="100" autocomplete="off"></label>
 <label>Last name<input name="lastName" required maxlength="100" autocomplete="off"></label>
 <label>Date of birth<input name="dob" type="date" required></label>
 <label>Best contact number<input name="contact" type="tel" required maxlength="100" autocomplete="off"></label>
-<button type="submit">Register</button>
+<button type="submit">Register</button><button id="cancelRegistrationEdit" type="button" hidden>Cancel edit</button>
 </form>
 <h2>Registrations and attendance</h2>
+<label><input id="showArchived" type="checkbox"> Show archived applicants</label>
+<p id="applicantActionStatus" role="status"></p>
 <label>Session date <input id="attendanceDate" type="date" required></label>
 <p id="attendanceStatus" role="status"></p>
-<div class="table-wrap" style="overflow:auto"><table><thead><tr><th>First name</th><th>Last name</th><th>Date of birth</th><th>Contact</th><th>Present</th><th>Intake</th></tr></thead><tbody id="aftercareRows"></tbody></table></div>
+<div class="table-wrap" style="overflow:auto"><table><thead><tr><th>First name</th><th>Last name</th><th>Date of birth</th><th>Contact</th><th>Present</th><th>Intake</th><th>Actions</th></tr></thead><tbody id="aftercareRows"></tbody></table></div>
 </div></section></main>
 <dialog id="intakeDialog" aria-labelledby="intakeTitle" style="box-sizing:border-box;width:min(640px,calc(100% - 24px));max-height:88dvh;overflow:auto">
 <h2 id="intakeTitle">Private Aftercare intake</h2>
@@ -47,5 +50,5 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
 <script src="firebase-config.js?v=5.40"></script>
 <script src="auth.js?v=5.45"></script><script>requireLogin();</script>
-<script src="date-defaults.js?v=5.40"></script><script src="aftercare.js?v=3"></script><script src="kbrh-sidebar.js?v=5.60"></script>
+<script src="date-defaults.js?v=5.40"></script><script src="aftercare.js?v=4"></script><script src="kbrh-sidebar.js?v=5.60"></script>
 </body></html>
