@@ -135,7 +135,7 @@
         <td><input type="text" maxlength="200" data-field="testedFor" aria-label="Tested for ${name}" value="${escape(entry.testedFor)}" placeholder="e.g. COC, THC"></td>
         <td><button type="button" class="expected-trigger" aria-haspopup="dialog" aria-label="Edit expected substances for ${name}">${escape(expected.join(", ") || "Select expected")}</button>
           <dialog class="expected-dialog" aria-label="Expected substances for ${name}"><h2>Expected substances</h2><p>${name}</p><div class="expected-options">
-            ${substances.map(code => `<label><input type="checkbox" data-field="expectedSubstances" value="${code}" ${expected.includes(code) ? "checked" : ""}> ${code}</label>`).join("")}
+            ${substances.map(code => `<label class="expected-option"><input type="checkbox" data-field="expectedSubstances" value="${code}" ${expected.includes(code) ? "checked" : ""}><span class="expected-option-code">${code}</span></label>`).join("")}
           </div>
         <p role="status" class="expected-status"></p><button type="button" class="expected-close">Done</button></dialog></td>
       </tr>`;
