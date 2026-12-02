@@ -2084,7 +2084,11 @@ html body.kbrh-single-sidebar:not(.page-login):not(.page-print):not(.page-meal-p
       <label><span>Email</span><input id="editAccountEmail" type="email"></label>
       <label><span>Position</span><input id="editAccountPosition"></label><label><span>Primary phone</span><input id="editAccountPhone" type="tel" autocomplete="tel"></label>
     </div>
-    <fieldset class="page-access-fieldset"><legend>Page Access</legend><div class="page-access-toolbar"><button type="button" class="secondary" data-access-action="all" data-access-target="editPageAccess">Select All</button><button type="button" class="secondary" data-access-action="none" data-access-target="editPageAccess">Clear All</button></div><div id="editPageAccess" class="page-access-grid"></div></fieldset><p class="hint">Changing the email updates the Firebase sign-in email for this account.</p>
+    <fieldset class="page-access-fieldset"><legend>Page Access</legend><div class="page-access-toolbar"><button type="button" class="secondary" data-access-action="all" data-access-target="editPageAccess">Select All</button><button type="button" class="secondary" data-access-action="none" data-access-target="editPageAccess">Clear All</button></div><div class="page-access-toolbar">
+      <label for="copyPageAccessFrom">Copy page permissions from</label>
+      <select id="copyPageAccessFrom"><option value="">Choose a staff member</option></select>
+      <button type="button" class="secondary" id="copyPageAccess" disabled>Copy Permissions</button>
+    </div><div id="editPageAccess" class="page-access-grid"></div></fieldset><p class="hint">Changing the email updates the Firebase sign-in email for this account.</p>
     <div class="button-row">
       <button type="button" id="saveAccountEdit">Save Changes</button>
       <button type="button" id="cancelAccountEdit" class="secondary">Cancel</button>
@@ -2108,7 +2112,7 @@ html body.kbrh-single-sidebar:not(.page-login):not(.page-print):not(.page-meal-p
 @media(max-width:950px){.page-access-grid,.account-edit-modal .page-access-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.page-access-grid,.account-edit-modal .page-access-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
-<script src="staff-accounts.js?v=5.60"></script>
+<script src="staff-accounts.js?v=5.61"></script>
 <script src="kbrh-v5.js?v=5.40"></script>
 <script src="chat-floating.js?v=5.40"></script><script src="kbrh-sidebar.js?v=5.43"></script></body>
 </html>

@@ -141,6 +141,14 @@ function openAccountEdit(uid) {
   document.getElementById("editAccountStatus").textContent = "";
 
   drawPageAccess("editPageAccess", account.pageAccess, account.pageAccessVersion);
+  const sources = document.getElementById("copyPageAccessFrom");
+  sources.replaceChildren(new Option("Choose a staff member", ""));
+  for (const source of staffAccounts) {
+    if (source.uid !== uid && !isKbrhAdmin(source)) {
+      sources.add(new Option(source.name ? `${source.name} (${source.email})` : source.email, source.uid));
+    }
+  }
+  document.getElementById("copyPageAccess").disabled = true;
   const modal = document.getElementById("accountEditModal");
   modal.classList.remove("hidden");
   modal.setAttribute("aria-hidden", "false");
@@ -271,4 +279,16 @@ aftercareForm.addEventListener("submit", async event => {
   } finally {
     aftercareSave.disabled = false;
   }
+});
+
+const copyPageAccessFrom = document.getElementById("copyPageAccessFrom");
+const copyPageAccessButton = document.getElementById("copyPageAccess");
+copyPageAccessFrom.addEventListener("change", () => {
+  copyPageAccessButton.disabled = !copyPageAccessFrom.value;
+});
+copyPageAccessButton.addEventListener("click", () => {
+  const source = staffAccounts.find(account => account.uid === copyPageAccessFrom.value);
+  if (!source || isKbrhAdmin(source)) return;
+  drawPageAccess("editPageAccess", source.pageAccess, source.pageAccessVersion);
+  document.getElementById("editAccountStatus").textContent = "Page permissions copied. Review them and select Save Changes to apply.";
 });
