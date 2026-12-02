@@ -20,6 +20,7 @@
   let rosterReady = false;
   let historyReady = false;
   let pending = 0;
+  let expectedDialog = null;
   let chain = Promise.resolve();
 
   testDate.value = KBRHDates.today();
@@ -32,7 +33,7 @@
   function status(text, error = false) {
     const message = byId("testStatus");
     message.textContent = text;
-    const modalStatus = tableBody.querySelector("dialog[open] .expected-status");
+    const modalStatus = expectedDialog?.querySelector(".expected-status");
     if (modalStatus) modalStatus.textContent = text;
     message.classList.toggle("error", error);
   }
@@ -99,12 +100,12 @@
       done: row.querySelector('[data-field="done"]').checked,
       result: row.querySelector('[data-field="result"]').value,
       testedFor: row.querySelector('[data-field="testedFor"]').value,
-      expectedSubstances: [...row.querySelectorAll('[data-field="expectedSubstances"]:checked')].map(input => input.value)
+      expectedSubstances: [...(expectedDialog?.dataset.residentId === row.dataset.id ? expectedDialog : row).querySelectorAll('[data-field="expectedSubstances"]:checked')].map(input => input.value)
     })).join("") || worksheetRow("", {});
   }
 
   function render() {
-    if (pending || tableBody.querySelector("dialog[open]")) return;
+    if (pending || expectedDialog) return;
 
     savedDate.innerHTML = '<option value="">Choose a saved date…</option>' +
       Object.keys(days).filter(day => /^\d{4}-\d{2}-\d{2}$/.test(day)).sort().reverse()
@@ -133,7 +134,7 @@
         </select></td>
         <td><input type="text" maxlength="200" data-field="testedFor" aria-label="Tested for ${name}" value="${escape(entry.testedFor)}" placeholder="e.g. COC, THC"></td>
         <td><button type="button" class="expected-trigger" aria-haspopup="dialog" aria-label="Edit expected substances for ${name}">${escape(expected.join(", ") || "Select expected")}</button>
-          <dialog aria-label="Expected substances for ${name}"><h2>Expected substances</h2><p>${name}</p><div class="expected-options">
+          <dialog class="expected-dialog" aria-label="Expected substances for ${name}"><h2>Expected substances</h2><p>${name}</p><div class="expected-options">
             ${substances.map(code => `<label><input type="checkbox" data-field="expectedSubstances" value="${code}" ${expected.includes(code) ? "checked" : ""}> ${code}</label>`).join("")}
           </div>
         <p role="status" class="expected-status"></p><button type="button" class="expected-close">Done</button></dialog></td>
@@ -144,14 +145,24 @@
 
   tableBody.addEventListener("click", event => {
     const button = event.target.closest("button");
-    if (button?.matches(".expected-trigger")) button.nextElementSibling.showModal();
-    if (button?.matches(".expected-close")) button.closest("dialog").close();
+    if (!button?.matches(".expected-trigger")) return;
+    const dialog = button.nextElementSibling;
+    const id = button.closest("tr").dataset.id;
+    dialog.dataset.residentId = id;
+    expectedDialog = dialog;
+    document.body.append(dialog);
+    const saveSelection = event => saveInput(event, id);
+    dialog.addEventListener("change", saveSelection);
+    dialog.querySelector(".expected-close").onclick = () => dialog.close();
+    dialog.addEventListener("close", () => {
+      dialog.removeEventListener("change", saveSelection);
+      button.after(dialog);
+      expectedDialog = null;
+      render();
+      [...tableBody.rows].find(row => row.dataset.id === id)?.querySelector(".expected-trigger")?.focus();
+    }, {once: true});
+    dialog.showModal();
   });
-  tableBody.addEventListener("close", event => {
-    const id = event.target.closest("tr")?.dataset.id;
-    render();
-    [...tableBody.rows].find(row => row.dataset.id === id)?.querySelector(".expected-trigger")?.focus();
-  }, true);
 
   async function saveField(day, resident, field, value) {
     const uid = auth.currentUser?.uid;
@@ -217,14 +228,13 @@
     }
   }
 
-  tableBody.addEventListener("change", event => {
+  function saveInput(event, residentId = event.target.closest("tr")?.dataset.id) {
     const input = event.target;
     const field = input.dataset.field;
     const day = testDate.value;
     if (!Object.hasOwn(fieldLabels, field) || !day || !rosterReady || !historyReady) return;
 
-    const row = input.closest("tr");
-    const resident = residentsForDate(day).find(person => person.id === row.dataset.id);
+    const resident = residentsForDate(day).find(person => person.id === residentId);
     if (!resident) return;
 
     let value = input.value;
@@ -251,7 +261,8 @@
           render();
         }
       });
-  });
+  }
+  tableBody.addEventListener("change", event => saveInput(event));
 
   testDate.addEventListener("change", render);
   savedDate.addEventListener("change", () => {
