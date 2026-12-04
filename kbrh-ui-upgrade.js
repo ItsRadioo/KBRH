@@ -335,7 +335,7 @@
       upload.disabled = true;
       importStatus.textContent = "Reading application…";
       try {
-        const {readApplicationPdf} = await import("./waitlist-application-import.js?v=1");
+        const {readApplicationPdf} = await import("./waitlist-application-import.js?v=2");
         const values = await readApplicationPdf(file);
         if (!upload.isConnected) return;
         const ids = {firstName:"kwaFirst", lastName:"kwaLast", dob:"kwaDob", phone:"kwaContact", city:"kwaCity"};

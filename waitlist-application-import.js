@@ -40,6 +40,19 @@ export function extractApplicationFields(widgets, lines) {
   return result;
 }
 
+function positionedFields(items, view) {
+  const text = items.map(item => item.str || "").join(" ").replace(/\s+/g, " ");
+  const [left,,right,top] = view;
+  if (Math.abs(right-left-612)>3 || !/Ken Brown Recovery Home/i.test(text) || !/CLIENT INFORMATION/i.test(text)) return [];
+  const words = items.filter(item => item.str?.trim() && item.transform).map(item => ({
+    value:item.str.trim(), x:item.transform[4]-left, y:top-item.transform[5]
+  }));
+  const read = (x1,x2,y1,y2) => words.filter(word => word.x>=x1 && word.x<x2 && word.y>=y1 && word.y<y2)
+    .sort((a,b) => a.x-b.x).map(word => word.value).join(" ");
+  const dob = read(106,244,149,163).match(/(\d{1,2}\s*\/\s*\d{1,2}\s*\/\s*\d{4})/);
+  return ["First Name: "+read(96,229,111,125), "Last Name: "+read(425,575,111,125), "Date of Birth: "+(dob?.[1]||"")].filter(line => !line.endsWith(": "));
+}
+
 export async function readApplicationPdf(file) {
   if (!/\.pdf$/i.test(file.name) || file.size > 25 * 1024 * 1024) throw new Error("Expected a PDF under 25 MB");
   const pdfjs = await import(library + "pdf.min.mjs");
@@ -61,7 +74,7 @@ export async function readApplicationPdf(file) {
     }
     if (line) lines.push(line);
     const emergency = lines.findIndex(line => /in case of emergency/i.test(line));
-    return extractApplicationFields(widgets, emergency < 0 ? lines : lines.slice(0, emergency));
+    return extractApplicationFields(widgets, [...positionedFields(text.items, page.view), ...(emergency < 0 ? lines : lines.slice(0, emergency))]);
   } finally {
     await task.destroy();
   }
