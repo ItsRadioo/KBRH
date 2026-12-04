@@ -1026,7 +1026,7 @@ async function giveOfferQuick(applicantId){
   appendPersonActivity(applicant,"Offer","Offer Given","Offer status set from waitlist quick action.",identity);
   await saveWaitlist(); renderWaitlist();
 }
-async function startPrescreenQuick(applicantId){ const applicant=waitlistState.waitlist.find(item=>item.id===applicantId&&!item.archived);if(!applicant)return;if(pendingApplicationGuard(applicant,"start pre-screening"))return;if(KBRHDNR.guard(waitlistState,applicant,"start pre-screening"))return;if(!confirmRecentAdmission(applicant))return;if(!(await authorizeRepeatAdmissionOverride(applicant,"start pre-screening")))return;if(!await saveWaitlist())return;location.href=`prescreening.html?applicant=${encodeURIComponent(applicantId)}`; }
+async function startPrescreenQuick(applicantId){ const applicant=waitlistState.waitlist.find(item=>item.id===applicantId&&!item.archived);if(!applicant)return;if(pendingApplicationGuard(applicant,"start pre-screening"))return;if(KBRHDNR.guard(waitlistState,applicant,"start pre-screening"))return;if(!confirmRecentAdmission(applicant))return;if(!(await authorizeRepeatAdmissionOverride(applicant,"start pre-screening")))return;if(!await saveWaitlist())return;if (window.KBRH_WAITLIST_DEMO) { alert("Pre-Screening is a separate CMS module. This demo shows the waitlist handoff."); return; } location.href=`prescreening.html?applicant=${encodeURIComponent(applicantId)}`; }
 function nextActionHtml(item){
   if(isPendingApplication(item))return `<button type="button" disabled class="secondary">Pending Application — On Hold</button>`;
   if(item?.status === "Recent Resident" && !recentEligibilityDate(item)) return `<button type="button" class="secondary" disabled title="Verify discharge date">Verify discharge date</button>`;

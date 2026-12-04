@@ -96,6 +96,14 @@
       // The restricted access document is unavailable to unassigned staff.
     }
   });
+  if (typeof auth !== 'undefined') auth.onAuthStateChanged(user => {
+    if (!user || !isKbrhAdmin(user)) return;
+    const adminLinks = nav.querySelector('[data-section="REPORTS & ADMIN"] .kbrh-nav-items');
+    if (adminLinks && !adminLinks.querySelector('[href="waitlist-demo.html"]')) {
+      adminLinks.insertAdjacentHTML('beforeend', link(['waitlist-demo.html','Waitlist Demo','list']));
+      applySearch();
+    }
+  });
   filterAccess();document.addEventListener('kbrhStaffProfileReady',filterAccess);window.addEventListener('kbrhStaffProfileReady',filterAccess);
   document.querySelectorAll('.v5-sidebar-toggle,#kbrh-menu-toggle,header .app-nav').forEach(el=>el.remove());
   const toggle=document.createElement('button');

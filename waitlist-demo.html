@@ -1,5 +1,308 @@
-<!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
-<title>KBRH Waitlist Demo</title><style>
-*{box-sizing:border-box}body{margin:0;background:#eef3f8;color:#17314c;font:16px system-ui,sans-serif}header{background:#0b2b4d;color:white;padding:24px}main{max-width:1050px;margin:auto;padding:24px}h1{margin:0}p{line-height:1.5}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:24px 0}article,.table{background:white;border:1px solid #cedbe8;border-radius:12px;padding:16px}article strong{display:block;font-size:25px}.table{overflow:auto}table{border-collapse:collapse;width:100%;min-width:360px;text-align:left}th,td{padding:12px;border-bottom:1px solid #e1e8ef}th{background:#edf4fa}tr:last-child td{border:0}
-</style><header><h1>KBRH Waitlist Demo</h1></header><main><p><strong>Demonstration only.</strong> All applicant records are fictional.</p><section aria-label="Waitlist summary"><article>Active applicants<strong>5</strong></article><article>Offers given<strong>1</strong></article><article>Follow-up<strong>1</strong></article><article>Archived<strong>1</strong></article><article>Incarcerated<strong>1</strong></article><article>Repeat clients<strong>1</strong></article></section><div class="table"><table><caption>Sample waitlist</caption><thead><tr><th scope="col">Applicant</th><th scope="col">Status</th><th scope="col">Weekly call-in</th></tr></thead><tbody><tr><td>Alex Sample</td><td>Active</td><td>Call In</td></tr><tr><td>Jordan Demo</td><td>Offer Given</td><td>Call In</td></tr><tr><td>Morgan Example</td><td>Incarcerated</td><td>Exempt</td></tr><tr><td>Taylor Sample</td><td>Repeat Client</td><td>Late Call</td></tr><tr><td>Casey Demo</td><td>Follow-Up</td><td>No Call</td></tr><tr><td>Riley Example</td><td>Archived</td><td>—</td></tr></tbody></table></div></main></html>
+<!DOCTYPE html>
+
+<html lang="en">
+<head><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'">
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Waitlist</title>
+<link href="style.css?v=5.40" rel="stylesheet"/>
+<link rel="stylesheet" href="kbrh-ui-upgrade.css?v=shared1" data-original-file="kbrh-ui-upgrade.css"><link rel="stylesheet" href="kbrh-modern.css?v=shared1" data-original-file="kbrh-modern.css">
+<script src="date-defaults.js?v=5.40"></script>
+
+
+
+<script src="storage-codec.js?v=5.45"></script>
+
+
+<script src="data-store.js?v=5.49"></script><script src="dnr.js?v=5.40"></script>
+<script src="waitlist-demo-store.js"></script>
+<link rel="stylesheet" href="kbrh-v5-page.css?v=shared1" data-original-file="kbrh-v5.css">
+<link rel="stylesheet" href="kbrh-sidebar.css?v=shared1" data-original-file="kbrh-sidebar.css"><link rel="stylesheet" href="kbrh-navigation-v2.css?v=shared1" id="kbrh-navigation-v2"><link rel="stylesheet" href="kbrh-clear-nav-headings.css?v=shared1" id="kbrh-clear-nav-headings">
+<link rel="stylesheet" href="kbrh-v5-spacing-root-fix.css?v=shared1" id="kbrh-v5-spacing-root-fix">
+<link rel="stylesheet" href="kbrh-authoritative-layout.css?v=shared1" id="kbrh-authoritative-layout">
+
+<style id="kbrh-waitlist-column-sizing-fix">
+/* Keep the full waitlist's columns content-sized rather than stretching. */
+body.page-waitlist .waitlist-table-full,
+body.page-waitlist .archived-waitlist-table-full {
+  width:max-content!important; min-width:0!important; max-width:none!important;
+  table-layout:auto!important; margin:0!important;
+}
+body.page-waitlist .waitlist-table-full th,
+body.page-waitlist .waitlist-table-full td,
+body.page-waitlist .archived-waitlist-table-full th,
+body.page-waitlist .archived-waitlist-table-full td {
+  box-sizing:border-box!important; padding-left:10px!important; padding-right:10px!important;
+}
+body.page-waitlist .waitlist-table-full th:nth-child(5),
+body.page-waitlist .waitlist-table-full td:nth-child(5),
+body.page-waitlist .archived-waitlist-table-full th:nth-child(5),
+body.page-waitlist .archived-waitlist-table-full td:nth-child(5){width:145px!important;min-width:145px!important;max-width:145px!important}
+body.page-waitlist .waitlist-table-full th:nth-child(6),
+body.page-waitlist .waitlist-table-full td:nth-child(6),
+body.page-waitlist .archived-waitlist-table-full th:nth-child(6),
+body.page-waitlist .archived-waitlist-table-full td:nth-child(6){width:175px!important;min-width:175px!important;max-width:175px!important}
+body.page-waitlist .waitlist-table-full-wrap,
+body.page-waitlist .archived-waitlist-table-full-wrap{overflow-x:auto!important;max-width:100%!important}
+</style>
+<link rel="stylesheet" href="repair-5.40.css?v=5.45"><style>@media(min-width:1200px){body.page-waitlist main .v5-kpi-strip{grid-template-columns:repeat(6,minmax(0,1fr))}}</style></head>
+<body class="page-waitlist"><div role="note" style="padding:10px 18px;background:#fff2c8;color:#463100;font-weight:700">Waitlist demo · Fictional records · Changes reset on reload</div>
+
+<main>
+<section class="card wide">
+<div class="waitlist-table-heading"><h2>Current Waitlist</h2><button class="primary-action-btn" id="openAddWaitlistModalBtn" type="button">+ Add Applicant</button></div><div id="dnrWaitlistWarning" hidden style="background:#fee2e2;color:#991b1b;padding:12px;font-weight:700;border:2px solid #b91c1c;border-radius:8px"></div><p class="hint">DNR matches require Executive Director approval. Use the Do Not Readmit page to review restrictions and approve individual applications.</p>
+<button type="button" class="secondary" id="reviewAutomaticNoCalls" hidden>Review Automatic No Calls</button>
+<button type="button" class="secondary" id="runRecentResidentEligibilityCheck" hidden>Run 90-Day Eligibility Check</button>
+<p class="hint">Use Update Call-In to record Call In, Late Call, or No Call. <span id="callInDayHint"></span> Consecutive No Calls are flagged using the admin-defined threshold.</p>
+<div aria-label="Waitlist summary" class="waitlist-callin-summary">
+<article class="waitlist-callin-card"><span class="waitlist-callin-label">Incarcerated</span><strong class="waitlist-callin-value" id="incarceratedCount">0</strong><span class="waitlist-callin-detail">Active applicants currently incarcerated</span></article>
+<article class="waitlist-callin-card"><span class="waitlist-callin-label">Repeat Clients</span><strong class="waitlist-callin-value" id="repeatApplicantCount">0</strong><span class="waitlist-callin-detail">Admitted to KBRH in the past 12 months</span></article>
+<article class="waitlist-callin-card waitlist-callin-card-success">
+<span class="waitlist-callin-label">Call Ins</span>
+<strong class="waitlist-callin-value" id="callInCount">0</strong>
+<span class="waitlist-callin-detail">Current active waitlist</span>
+</article>
+<article class="waitlist-callin-card waitlist-callin-card-late">
+<span class="waitlist-callin-label">Late Calls</span>
+<strong class="waitlist-callin-value" id="lateCallCount">0</strong>
+<span class="waitlist-callin-detail">Current active waitlist</span>
+</article>
+<article class="waitlist-callin-card waitlist-callin-card-nocall">
+<span class="waitlist-callin-label">No Calls</span>
+<strong class="waitlist-callin-value" id="noCallCount">0</strong>
+<span class="waitlist-callin-detail"><strong id="noCallTwiceCount">0</strong> have missed <span id="noCallThresholdLabel">2+</span> consecutive call-ins</span>
+</article>
+</div>
+<div class="compact-column-toolbar waitlist-tools-row">
+<button class="secondary" id="toggleCompactColumnsBtn" type="button">Choose Compact Columns</button>
+</div>
+<div aria-labelledby="compactColumnsModalTitle" aria-modal="true" class="modal-backdrop hidden" id="compactColumnPanel" role="dialog">
+<div class="modal-card compact-columns-modal-card">
+<div class="modal-title-row">
+<div>
+<h2 id="compactColumnsModalTitle">Choose Compact Columns</h2>
+<p class="hint">Choose the information shown when the waitlist switches to its smaller-screen layout.</p>
+</div>
+<button aria-label="Close compact column options" class="modal-close-btn" id="closeCompactColumnsModalBtn" type="button">×</button>
+</div>
+<div class="compact-columns-modal-body">
+<section class="compact-column-group">
+<div class="compact-column-heading">
+<div>
+<h3>Current Waitlist</h3>
+<p class="hint">Applicant and Actions are always shown.</p>
+</div>
+<button class="secondary" id="resetActiveCompactColumnsBtn" type="button">Reset</button>
+</div>
+<div class="compact-column-options" id="activeCompactColumnOptions"></div>
+</section>
+<section class="compact-column-group">
+<div class="compact-column-heading">
+<div>
+<h3>Archived Waitlist</h3>
+<p class="hint">Applicant and Actions are always shown.</p>
+</div>
+<button class="secondary" id="resetArchivedCompactColumnsBtn" type="button">Reset</button>
+</div>
+<div class="compact-column-options" id="archivedCompactColumnOptions"></div>
+</section>
+</div>
+<div class="button-row compact-columns-modal-footer">
+<button class="primary" id="doneCompactColumnsModalBtn" type="button">Done</button>
+</div>
+</div>
+</div>
+<div class="table-wrap waitlist-table-full-wrap">
+<table class="waitlist-table-full">
+<thead>
+<tr>
+<th>#</th>
+<th>Last Name</th>
+<th>First Name</th>
+<th class="phone-col">Contact</th>
+<th>Status</th>
+<th>City</th>
+<th>Date Applied</th>
+<th>Call In</th>
+<th>Last Call-In</th>
+<th>Notes</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="waitlistBody"></tbody>
+</table>
+</div>
+<div class="table-wrap waitlist-table-compact-wrap">
+<table class="waitlist-table-compact">
+<thead><tr id="compactWaitlistHeader"></tr></thead>
+<tbody id="compactWaitlistBody"></tbody>
+</table>
+</div>
+</section>
+<section class="card wide">
+<h2>Archived Waitlist Applicants</h2>
+<div class="table-wrap archived-waitlist-table-full-wrap">
+<table class="archived-waitlist-table-full">
+<thead>
+<tr>
+<th>#</th>
+<th>Last Name</th>
+<th>First Name</th>
+<th class="phone-col">Contact</th>
+<th>Status</th>
+<th>City</th>
+<th>Date Applied</th>
+<th>Archived</th>
+<th>Reason</th>
+<th>Notes</th>
+<th>Actions</th>
+</tr>
+</thead>
+<tbody id="archivedWaitlistBody"></tbody>
+</table>
+</div>
+<div class="table-wrap archived-waitlist-table-compact-wrap">
+<table class="waitlist-table-compact archived-waitlist-table-compact">
+<thead><tr id="compactArchivedWaitlistHeader"></tr></thead>
+<tbody id="compactArchivedWaitlistBody"></tbody>
+</table>
+</div>
+</section>
+</main>
+<div class="modal-backdrop hidden" id="applicantInfoModal">
+<div aria-labelledby="applicantInfoModalTitle" aria-modal="true" class="modal-card applicant-info-modal" role="dialog">
+<div class="applicant-info-header modal-title-row">
+<div>
+<h2 id="applicantInfoModalTitle">Applicant Information</h2>
+<p class="hint" id="applicantInfoModalSubtitle"></p>
+</div>
+<button aria-label="Close" class="secondary modal-close-button" id="closeApplicantInfoModalBtn" type="button">×</button>
+</div>
+<div class="applicant-info-body" id="applicantInfoBody"></div>
+<div class="button-row applicant-info-footer">
+<button class="secondary" id="closeApplicantInfoModalFooterBtn" type="button">Close</button>
+</div>
+</div>
+</div>
+<div class="modal-backdrop hidden" id="notesModal">
+<div class="modal-card">
+<h2 id="notesModalTitle">Notes</h2>
+<textarea class="notes-box" id="newWaitlistNoteText" placeholder="Add a new note..."></textarea>
+<div class="button-row">
+<button id="addWaitlistNoteBtn" type="button">Add Note</button>
+<button class="secondary" id="closeWaitlistNotesBtn" type="button">Close</button>
+</div>
+<ul class="list" id="waitlistNotesList"></ul>
+</div>
+</div>
+<div class="modal-backdrop hidden" id="callInModal">
+<div aria-labelledby="callInModalTitle" aria-modal="true" class="modal-card call-in-modal" role="dialog">
+<div class="modal-title-row">
+<div>
+<h2 id="callInModalTitle">Update Call-In Status</h2>
+<p class="hint" id="callInApplicantName"></p>
+</div>
+<button aria-label="Close" class="secondary modal-close-button" id="closeCallInModalBtn" type="button">×</button>
+</div>
+<p class="call-in-instruction">Select the applicant's call-in status</p>
+<div aria-label="Available call-in statuses" class="call-in-action-list" id="callInStatusChoices">
+<button class="call-in-choice call-in-choice-success" data-call-in-status="Call In" type="button">Call In</button>
+<button class="call-in-choice call-in-choice-warning" data-call-in-status="Late Call" type="button">Late Call</button>
+<button class="call-in-choice call-in-choice-danger" data-call-in-status="No Call" type="button">No Call</button>
+</div>
+<div class="call-in-datetime-panel hidden" id="callInDateTimePanel">
+<h3 id="callInDateTimeTitle">Call-In Date &amp; Time</h3>
+<p class="hint">Record when the applicant actually called.</p>
+<div class="call-in-datetime-grid">
+<label>
+<span>Date</span>
+<input id="callInDateInput" type="date"/>
+</label>
+<label>
+<span>Time</span>
+<input id="callInTimeInput" type="time"/>
+</label>
+</div>
+<p class="form-error hidden" id="callInDateTimeError">Select both a date and time.</p>
+<div class="button-row">
+<button id="saveCallInDateTimeBtn" type="button">Save Call-In</button>
+<button class="secondary" id="backCallInStatusBtn" type="button">Back</button>
+</div>
+</div>
+<div class="button-row modal-actions">
+<button class="secondary" id="cancelCallInModalBtn" type="button">Cancel</button>
+</div>
+</div>
+</div>
+<div class="modal-backdrop hidden" id="applicantActionsModal">
+<div aria-labelledby="applicantActionsModalTitle" aria-modal="true" class="modal-card applicant-actions-modal" role="dialog">
+<div class="modal-title-row">
+<div>
+<h2 id="applicantActionsModalTitle">Applicant Actions</h2>
+<p class="hint" id="applicantActionsName"></p>
+</div>
+<button aria-label="Close" class="secondary modal-close-button" id="closeApplicantActionsModalBtn" type="button">×</button>
+</div>
+<div aria-label="Available applicant actions" class="applicant-action-list">
+<button data-applicant-action="recordCall" type="button">Record Call-In</button>
+<button data-applicant-action="callInException" type="button">Add Call-In Exception</button>
+<button data-applicant-action="giveOffer" type="button">Give Offer</button>
+<button data-applicant-action="startPrescreen" type="button">Start / Continue Pre-Screening</button>
+<button data-applicant-action="viewRecord" type="button">View Record / Activity</button>
+<button data-applicant-action="edit" type="button">Edit</button>
+<button data-applicant-action="changePosition" type="button">Change Position</button>
+<button data-applicant-action="moveToRoster" type="button">Move to Roster</button>
+<button data-applicant-action="undoCallIn" id="undoLastCallInActionBtn" type="button">Undo Last Call-In</button>
+<button data-applicant-action="archive" type="button">Archive & Notify Intake</button>
+<button class="danger" data-applicant-action="delete" type="button" hidden>Permanently delete</button>
+</div>
+<div class="button-row modal-actions">
+<button class="secondary" id="cancelApplicantActionsModalBtn" type="button">Cancel</button>
+</div>
+</div>
+</div>
+<div class="modal-backdrop hidden" id="positionModal">
+<div aria-labelledby="positionModalTitle" aria-modal="true" class="modal-card position-modal" role="dialog">
+<div class="modal-title-row">
+<div>
+<h2 id="positionModalTitle">Change Waitlist Position</h2>
+<p class="hint" id="positionApplicantName"></p>
+</div>
+<button aria-label="Close" class="secondary modal-close-button" id="closePositionModalBtn" type="button">×</button>
+</div>
+<label class="position-field" for="positionNumberInput">
+<span>New position</span>
+<input id="positionNumberInput" inputmode="numeric" min="1" step="1" type="number"/>
+<small id="positionRangeHint"></small>
+</label>
+<div class="button-row modal-actions">
+<button class="secondary" id="cancelPositionModalBtn" type="button">Cancel</button>
+<button id="savePositionBtn" type="button">Save Position</button>
+</div>
+</div>
+</div>
+<div class="modal-backdrop hidden" id="moveRosterModal">
+<div aria-labelledby="moveRosterModalTitle" aria-modal="true" class="modal-card move-roster-modal" role="dialog">
+<div class="modal-title-row"><div><h2 id="moveRosterModalTitle">Move to Current Roster</h2><p class="hint" id="moveRosterApplicantName"></p></div><button aria-label="Close" class="secondary modal-close-button" id="closeMoveRosterModalBtn" type="button">×</button></div>
+<div class="transfer-confirmation-box"><strong>Confirm admission details</strong><p>This transfers the applicant to the active Phase 1 roster and removes them from the waitlist. It does not archive the applicant.</p></div>
+<label class="position-field"><span>Admission / Entry Date</span><input id="moveRosterEntryDate" required="" type="date"/><small>This date becomes the resident's roster entry date.</small></label>
+<div class="button-row modal-actions"><button class="secondary" id="cancelMoveRosterModalBtn" type="button">Cancel</button><button id="confirmMoveRosterBtn" type="button">Confirm Move to Roster</button></div>
+</div></div>
+<dialog id="automaticNoCallReview" aria-labelledby="automaticNoCallTitle">
+  <h2 id="automaticNoCallTitle">Review Automatic No Calls</h2>
+  <label for="automaticNoCallWeek">Week ending Monday</label>
+  <select id="automaticNoCallWeek"></select>
+  <p id="automaticNoCallReviewStatus" role="status"></p>
+  <div id="automaticNoCallReviewRows"></div>
+  <div class="button-row">
+    <button type="button" id="revertSelectedNoCalls">Revert Selected</button>
+    <button type="button" id="revertAllNoCalls">Revert All for This Week</button>
+    <form method="dialog"><button class="secondary">Close</button></form>
+  </div>
+</dialog>
+<script src="waitlist.js?v=5.63"></script>
+<script src="kbrh-ui-upgrade.js?v=5.40"></script>
+<script src="kbrh-v5.js?v=5.53"></script>
+<script src="urine-screen.js?v=5.48"></script>
+</body>
+</html>
