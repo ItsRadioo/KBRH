@@ -45,7 +45,14 @@ body.page-waitlist .archived-waitlist-table-full td:nth-child(6){width:175px!imp
 body.page-waitlist .waitlist-table-full-wrap,
 body.page-waitlist .archived-waitlist-table-full-wrap{overflow-x:auto!important;max-width:100%!important}
 </style>
-<link rel="stylesheet" href="repair-5.40.css?v=5.45"><style>@media(min-width:1200px){body.page-waitlist main .v5-kpi-strip{grid-template-columns:repeat(6,minmax(0,1fr))}}</style></head>
+<link rel="stylesheet" href="repair-5.40.css?v=5.45"><style>@media(min-width:1200px){body.page-waitlist main .v5-kpi-strip{grid-template-columns:repeat(6,minmax(0,1fr))}}</style><style>
+:is(#waitlistBody,#compactWaitlistBody) tr.waitlist-incarcerated-no-call-row {
+  background: linear-gradient(90deg, #ffd0ce 0%, #fff0a5 100%) !important;
+}
+:is(#waitlistBody,#compactWaitlistBody) tr.waitlist-incarcerated-no-call-row > td {
+  background: transparent !important;
+}
+</style></head>
 <body class="page-waitlist"><div role="note" style="padding:10px 18px;background:#fff2c8;color:#463100;font-weight:700">Waitlist demo · Fictional records · Changes reset on reload</div>
 
 <main>
@@ -300,7 +307,7 @@ body.page-waitlist .archived-waitlist-table-full-wrap{overflow-x:auto!important;
     <form method="dialog"><button class="secondary">Close</button></form>
   </div>
 </dialog>
-<script src="waitlist.js?v=5.63"></script>
+<script src="waitlist.js?v=5.64"></script>
 <script src="kbrh-ui-upgrade.js?v=5.40"></script>
 <script src="kbrh-v5.js?v=5.53"></script>
 <script src="urine-screen.js?v=5.48"></script>

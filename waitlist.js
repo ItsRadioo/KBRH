@@ -1542,6 +1542,9 @@ function archivedRosterMatchWithinTwoYears(item) {
 function getWaitlistStatusClass(item) {
   const noCallCount = getConsecutiveNoCallCount(item);
   if(isPendingApplication(item))return "waitlist-pending-application-row";
+  if (!item.archived && hasAutomaticCallInException(item) && noCallCount >= 2) {
+    return "waitlist-incarcerated-row waitlist-incarcerated-no-call-row";
+  }
   if (isRecentResidentHold(item)) return "waitlist-returning-resident-row";
   if (archivedRosterMatchWithinTwoYears(item)) return "waitlist-returning-resident-row";
   return item.status === "Offer Given"
