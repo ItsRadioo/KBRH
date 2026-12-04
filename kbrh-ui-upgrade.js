@@ -311,8 +311,9 @@
       "waitlist-add",
       "",
       "Add Waitlist Applicant",
-      "Enter the applicant information below.",
+      "Enter the applicant information manually or import a completed application PDF.",
       [
+        '<label class="kbrh-field">Upload application PDF<input id="kwaApplicationPdf" type="file" accept=".pdf,application/pdf"></label><p id="kwaImportStatus" role="status"></p>',
         inputField("kwaFirst", "First Name", "", "text", true),
         inputField("kwaLast", "Last Name", "", "text", true),
         inputField("kwaDob", "Date of Birth", "", "date", true),
@@ -326,6 +327,35 @@
       ].join(""),
       "Add Applicant"
     );
+    const upload = $("kwaApplicationPdf");
+    const importStatus = $("kwaImportStatus");
+    upload.addEventListener("change", async () => {
+      const file = upload.files[0];
+      if (!file) return;
+      upload.disabled = true;
+      importStatus.textContent = "Reading application…";
+      try {
+        const {readApplicationPdf} = await import("./waitlist-application-import.js?v=1");
+        const values = await readApplicationPdf(file);
+        if (!upload.isConnected) return;
+        const ids = {firstName:"kwaFirst", lastName:"kwaLast", dob:"kwaDob", phone:"kwaContact", city:"kwaCity"};
+        let filled = 0;
+        for (const [key, id] of Object.entries(ids)) {
+          const input = $(id);
+          if (!values[key] || input.value.trim()) continue;
+          input.value = values[key];
+          if (input.value) filled++;
+        }
+        importStatus.textContent = filled
+          ? "Imported " + filled + " field(s). Verify them against the application and fill in any missing fields."
+          : "No empty fields could be filled. If the PDF is scanned or handwritten, enter the details manually.";
+      } catch (_) {
+        importStatus.textContent = "Could not read this PDF. You can still enter the details manually.";
+      } finally {
+        upload.value = "";
+        upload.disabled = false;
+      }
+    });
     configureOfferNote("kwaStatus", "kwaOfferNote");
     setupRecentFields("kwa", "kwaFirst", "kwaLast", "kwaStatus");
   }
