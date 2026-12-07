@@ -616,90 +616,6 @@ function moveApplicantToEndOfPriorityGroup(applicantId) {
   enforceCallPriorityOrder();
 }
 
-async function addWaitlistApplicant() {
-  waitlistState.waitlist = Array.isArray(waitlistState.waitlist)
-    ? waitlistState.waitlist.filter(item => item && item !== "temp")
-    : [];
-
-  const initialNote = getInputValue("notes");
-
-  const applicant = {
-    id: crypto.randomUUID(),
-    lastName: getInputValue("lastName"),
-    dob: getInputValue("dob"),
-    firstName: getInputValue("firstName"),
-    contact: formatPhoneNumber(getInputValue("contact")),
-    status: getInputValue("status") || "N/A",
-    city: getInputValue("city"),
-    dateApplied: getInputValue("dateApplied"),
-    archived: false,
-    archivedAt: "",
-    archiveReason: "",
-    callPriority: "normal",
-    waitlistPosition: nextWaitlistPosition(),
-    notes: initialNote
-      ? [{
-          id: crypto.randomUUID(),
-          ...waitlistNoteIdentity(),
-          text: initialNote,
-          createdAt: new Date().toISOString()
-        }]
-      : [],
-    callInHistory: [],
-    activityHistory: []
-  };
-
-  if (!applicant.dob) { alert("Date of birth is required for the Do Not Readmit check."); return; }
-  if (!applicant.lastName || !applicant.firstName) {
-    alert("Enter at least a first and last name.");
-    return;
-  }
-
-  if (applicant.status === "Recent Resident") {
-    const archived = recentArchiveDischarge(applicant.firstName, applicant.lastName, applicant.dob);
-    const entered = prompt("Previous discharge date (YYYY-MM-DD or DD.MM.YYYY):", archived);
-    if (entered === null) return;
-    const discharge = normalizeRecentDate(entered);
-    if (!discharge) { alert("A valid discharge date is required for Recent Resident status."); return; }
-    applicant.recentResident = true;
-    applicant.recentDischargeDate = discharge;
-  }
-  const returningResident = archivedRosterMatchWithinTwoYears(applicant);
-  appendPersonActivity(applicant,"Application","Application added to waitlist",`Application date: ${applicant.dateApplied || "Not recorded"}`);
-  if (returningResident) {
-    appendPersonActivity(applicant,"Alert","At least 2 previous KBRH admissions found within the past 2 years","Applicant requires review under the repeat-admission treatment rule.");
-  }
-  const dnrMatch=KBRHDNR.match(waitlistState,applicant);
-  if(dnrMatch){applicant.dnrFlagId=dnrMatch.id;alert(KBRHDNR.warning(dnrMatch)+"\n\nApplicant may be waitlisted, but admission requires ED approval.");}
-  // Capture authenticated identity and event time on the applicant itself so
-  // a missing audit write can be investigated without inventing an actor.
-  const user = auth.currentUser;
-  
-  let actor;
-  try { actor = await getCurrentStaffIdentity(); }
-  catch (error) { console.warn("Staff profile lookup failed; using authenticated account",error); }
-  actor = { uid:user.uid, email:user.email||"", name:actor?.name||user.email||"Authenticated staff" };
-  applicant.createdAt = new Date().toISOString();
-  applicant.createdByUid = actor.uid;
-  applicant.createdByEmail = actor.email;
-  applicant.createdByName = actor.name;
-  waitlistState.waitlist.push(applicant);
-  renderWaitlist();
-  const saved = await saveWaitlist();
-  if (!saved) {
-    return;
-  }
-  clearWaitlistForm();
-
-}
-
-function clearWaitlistForm() {
-  ["lastName", "firstName", "contact", "status", "city", "dateApplied", "notes"].forEach(id => {
-    const input = document.getElementById(id);
-    if (input) input.value = id === "status" ? "N/A" : "";
-  });
-}
-
 function startInlineEdit(applicantId) {
   editingApplicantId = applicantId;
   renderWaitlist();
@@ -1847,7 +1763,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("applicantInfoModal")?.addEventListener("mousedown", event => {
     if (event.target.id === "applicantInfoModal") closeApplicantInfoModal();
   });
-  document.getElementById("addWaitlistBtn")?.addEventListener("click", addWaitlistApplicant);
   document.getElementById("addWaitlistNoteBtn")?.addEventListener("click", addWaitlistNote);
   document.getElementById("closeWaitlistNotesBtn")?.addEventListener("click", closeNotesModal);
   document.querySelectorAll("[data-call-in-status]").forEach(button => {

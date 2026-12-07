@@ -1,8 +1,8 @@
 (()=>{
  const groups=[
- ['MAIN','house',[['dashboard.html','Dashboard','layout-dashboard'],['waitlist.html','Waitlist','list'],['digital-logbook.html','Log Book','book-open']]],
+ ['MAIN','house',[['index.html','Dashboard','layout-dashboard'],['waitlist.html','Waitlist','list'],['digital-logbook.html','Log Book','book-open']]],
  ['ADMISSIONS','clipboard-check',[['prescreening.html','Prescreening','clipboard-check'],['pending-admissions.html','Pending Admission','user-plus'],['do-not-readmit.html','Do Not Readmit','shield-alert']]],
- ['RESIDENTS','users',[['roster.html','Phase 1','users'],['phase2.html','Phase 2','users'],['roster-archive.html','Resident Archive','archive']]],
+ ['RESIDENTS','users',[['roster.html','Roster','users']]],
  ['HOUSE OPERATIONS','calendar-days',[['operations.html','Daily Operations','calendar'],['assignment-board.html','Assignment Board','layout-grid'],['bed-readiness.html','Bed Readiness','check-square'],['bus-passes.html','Bus Passes','ticket'],['tool-signout.html','Tool Signout','wrench']]],
  ['CHORES & CHECKLISTS','check-square',[['house-chores.html','House Chores','check-square'],['meal-chores.html','Meal Chores','utensils'],['chore-checks.html','Chore Checks','check-circle'],['electronics-turn-in.html','Electronics Turn-In','smartphone'],['charts.html','Resident Checklists','chart-column']]],
  ['RESIDENT RECORDS','file-text',[['incident-report.html','Incident Reports','file-text'],['verbalwarning.html','Verbal Warnings','alert-triangle'],['writeups.html','Write-Up Counts','file-text']]],
@@ -77,7 +77,15 @@
   }));
   const filterAccess=()=>{
     if(typeof kbrhPageAllowed!=="function"||typeof kbrhStaffProfile==="undefined"||!kbrhStaffProfile)return;
-    nav.querySelectorAll('a[href]').forEach(a=>{if(!kbrhPageAllowed(a.getAttribute('href'),kbrhStaffProfile))a.remove();});
+    nav.querySelectorAll('a[href]').forEach(a=>{
+      const href=a.getAttribute('href');
+      if (href.split('?')[0] === 'roster.html') {
+        const view=[['roster.html','phase1'],['phase2.html','phase2'],['roster-archive.html','archive']]
+          .find(([page])=>kbrhPageAllowed(page,kbrhStaffProfile));
+        if (!view) a.remove();
+        else if (view[1] !== 'phase1') a.setAttribute('href','roster.html?view='+view[1]);
+      } else if (!kbrhPageAllowed(href.split('?')[0],kbrhStaffProfile)) a.remove();
+    });
     nav.querySelectorAll('details').forEach(group=>{if(!group.querySelector('a'))group.remove();});
     applySearch();
   };

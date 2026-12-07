@@ -133,7 +133,13 @@ function initializeBusPassPage() {
   window.addEventListener("kbrhStaffProfileReady", () => { document.getElementById("busPassStaff").value = currentStaffName(); });
   listenToAppState(state => {
     busPassState = state;
-    busPassEntries = [...(state.busPasses || [])].sort((a,b) => String(b.dateIssued).localeCompare(String(a.dateIssued)) || String(b.createdAt).localeCompare(String(a.createdAt)));
+    busPassEntries = [...(state.busPasses || []), ...(state.busPassRecords || []).map(record => ({
+      id: record.id, dateIssued: String(record.issuedAt || "").slice(0,10), createdAt: record.issuedAt,
+      recipientName: record.residentName, destinationPurpose: record.destination,
+      passesIssued: record.passCount, tripType: /^round trip$/i.test(record.tripType) ? "Round trip" :
+        /^one way$/i.test(record.tripType) ? "One way" : record.tripType,
+      staffName: record.staffName, staffEmail: record.staffEmail, notes: record.notes
+    }))].sort((a,b) => String(b.dateIssued).localeCompare(String(a.dateIssued)) || String(b.createdAt).localeCompare(String(a.createdAt)));
     populateResidentDatalist(state);
     renderBusPasses();
   });

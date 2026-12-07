@@ -1,6 +1,6 @@
 const KBRH_PAGE_ALIASES = {"dashboard.html": "index.html", "phase2.html": "roster.html", "roster-archive.html": "roster.html", "meal-print.html": "meal-chores.html", "print.html": "house-chores.html", "bus-passes.html": "bus-pass.html"};
 const KBRH_ADMIN_PAGES = new Set(["audit-log.html","settings.html","staff-accounts.html","system-health.html"]);
-function kbrhPageAllowed(page,profile,user=auth.currentUser){return isKbrhAdmin(user)||(!KBRH_ADMIN_PAGES.has(page)&&(!Array.isArray(profile?.pageAccess)||profile.pageAccess.includes(page)||(profile.pageAccessVersion!==2&&profile.pageAccess.includes(KBRH_PAGE_ALIASES[page]))));}
+function kbrhPageAllowed(page,profile,user=auth.currentUser){const equivalents={"index.html":"dashboard.html","dashboard.html":"index.html","bus-pass.html":"bus-passes.html","bus-passes.html":"bus-pass.html"};return isKbrhAdmin(user)||(!KBRH_ADMIN_PAGES.has(page)&&(!Array.isArray(profile?.pageAccess)||profile.pageAccess.includes(page)||profile.pageAccess.includes(equivalents[page])||(profile.pageAccessVersion!==2&&profile.pageAccess.includes(KBRH_PAGE_ALIASES[page]))));}
 const KBRH_SESSION_KEY = "kbrh.activeStaffSession";
 const KBRH_PAGE_LIST = ["index.html", "dashboard.html", "roster.html", "phase2.html", "roster-archive.html", "waitlist.html", "prescreening.html", "pending-admissions.html", "do-not-readmit.html", "operations.html", "house-chores.html", "meal-chores.html", "meal-print.html", "print.html", "electronics-turn-in.html", "digital-logbook.html", "assignment-board.html", "chore-checks.html", "bed-readiness.html", "bus-passes.html", "bus-pass.html", "tool-signout.html", "staff-list.html", "staff-profile.html", "chat.html", "incident-report.html", "verbalwarning.html", "writeups.html", "charts.html", "urine-tests.html", "reports.html", "weekend-menu-builder.html", "audit-log.html", "settings.html", "staff-accounts.html", "system-health.html"];
 let kbrhStaffProfile = null;
@@ -221,14 +221,18 @@ async function requireLogin() {
       return;
     }
     if (page !== "login.html" && page !== "change-password.html") {
-      const allowed = kbrhPageAllowed(page,profile,user); // Existing accounts retain legacy access until configured.
+      const rosterPages = {phase1:"roster.html",phase2:"phase2.html",archive:"roster-archive.html"};
+      const allowed = kbrhPageAllowed(page === "roster.html" ? rosterPages[document.body.dataset.rosterView] || page : page,profile,user); // Existing accounts retain legacy access until configured.
       if (!allowed) {
         document.body.replaceChildren(Object.assign(document.createElement("main"), {textContent:"Access denied: your account does not have permission to view this page."}));
         return;
       }
       document.querySelectorAll('a[href]').forEach(link => {
-        const target = (link.getAttribute('href') || '').split('?')[0];
-        if (KBRH_PAGE_LIST.includes(target) && !kbrhPageAllowed(target,profile,user)) link.remove();
+        const [target, query] = (link.getAttribute('href') || '').split('?');
+        if (target === "roster.html" && link.closest("#kbrh-sidebar")) return;
+        const permissionPage = target === "roster.html"
+          ? rosterPages[new URLSearchParams(query).get("view")] || target : target;
+        if (KBRH_PAGE_LIST.includes(permissionPage) && !kbrhPageAllowed(permissionPage,profile,user)) link.remove();
       });
       try { initializeKbrhNotifications(user); } catch (e) { console.warn("Notifications unavailable", e); }
       // Noncritical notification/retest setup must not prevent core page data loading.

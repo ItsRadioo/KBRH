@@ -1161,7 +1161,8 @@ async function printRosterNames() {
       return;
     }
     const currentPage = window.location.pathname.split("/").pop();
-    if (!kbrhPageAllowed(currentPage, profile, user)) return;
+    const viewPage = {phase2:"phase2.html",archive:"roster-archive.html"}[document.body.dataset.rosterView];
+    if (!kbrhPageAllowed(viewPage || currentPage, profile, user)) return;
 
     const fullName = person => [person?.firstName, person?.lastName]
       .map(part => String(part || "").trim()).filter(Boolean).join(" ");
@@ -1989,3 +1990,22 @@ document.addEventListener('DOMContentLoaded',()=>{
   document.getElementById('closeSingleRoomAssignBtn')?.addEventListener('click',()=>document.getElementById('singleRoomAssignModal')?.classList.add('hidden'));
   document.getElementById('singleRoomAssignModal')?.addEventListener('click',e=>{if(e.target.id==='singleRoomAssignModal')e.currentTarget.classList.add('hidden');});
 });
+
+if (document.getElementById("rosterViewSelect")) {
+  auth.onAuthStateChanged(async user => {
+    if (!user) return;
+    const profile = await loadCurrentStaffProfile();
+    const select = document.getElementById("rosterViewSelect");
+    if (!select || profile?.lookupFailed || profile?.active === false || profile?.mustChangePassword) return;
+    const views = [["phase1","Phase 1","roster.html"],["phase2","Phase 2","phase2.html"],["archive","Resident Archive","roster-archive.html"]];
+    select.replaceChildren(...views.filter(([, , page]) => kbrhPageAllowed(page, profile, user))
+      .map(([value,label]) => new Option(label,value)));
+    select.value = document.body.dataset.rosterView;
+    document.getElementById("rosterViewPicker").hidden = !select.value;
+    select.onchange = () => {
+      const url = new URL(location.href);
+      url.searchParams.set("view", select.value);
+      location.assign(url);
+    };
+  });
+}
