@@ -154,8 +154,11 @@ function getDaysSinceAdmission(client) {
   entry.setHours(0, 0, 0, 0);
   today.setHours(0, 0, 0, 0);
 
-  return Math.floor((today.getTime() - entry.getTime()) / (1000 * 60 * 60 * 24));
+  return Math.round((today.getTime() - entry.getTime()) / (1000 * 60 * 60 * 24));
 }
+
+const OPOC_DUE_DAY = 50;
+const OPOC_WARNING_DAY = OPOC_DUE_DAY - 2;
 
 function getOPOCStatus(client) {
   const days = getDaysSinceAdmission(client);
@@ -177,7 +180,7 @@ function getOPOCStatus(client) {
     `;
   }
 
-  if (days >= 50) {
+  if (days >= OPOC_DUE_DAY) {
     return `
       <label class="opoc-cell opoc-overdue">
         <input type="checkbox" onchange="toggleOPOC('${client.id}', this.checked)" />
@@ -186,7 +189,7 @@ function getOPOCStatus(client) {
     `;
   }
 
-  if (days >= 40) {
+  if (days >= OPOC_WARNING_DAY) {
     return `
       <label class="opoc-cell opoc-due">
         <input type="checkbox" onchange="toggleOPOC('${client.id}', this.checked)" />
@@ -1242,7 +1245,7 @@ function kbrhActiveTHCScreen(client){
 }
 function kbrhCardOPOC(client){
  if(client.opocCompleted)return '<span class="krc-tag krc-good">OPOC Complete</span>';
- if(client.entryDate && getDaysSinceAdmission(client)>=40)return '<span class="krc-tag krc-warn">OPOC Due</span>';
+ if(client.entryDate && getDaysSinceAdmission(client) >= OPOC_WARNING_DAY)return '<span class="krc-tag krc-warn">OPOC Due</span>';
  return '';
 }
 function kbrhTHCTags(client){
