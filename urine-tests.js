@@ -98,10 +98,23 @@
     document.body.dataset.urinePrintOrientation = landscape ? "landscape" : "portrait";
     byId("printTestDate").textContent = testDate.value;
     const rows = [...tableBody.querySelectorAll("tr[data-id]")];
-    // Letter paper minus margins and space for the heading and column headers.
-    const rowBudget = landscape ? 465 : 645;
-    const rowHeight = Math.max(20, Math.min(36, Math.floor(rowBudget / Math.max(1, rows.length))));
-    byId("urineTestPrint").style.setProperty("--urine-print-row-height", rowHeight + "pt");
+    const sheet = byId("urineTestPrint");
+    // Letter paper with half-inch margins, reserving space for the heading and table header.
+    const width = landscape ? 720 : 540;
+    const rowBudget = landscape ? 480 : 660;
+    const rowHeight = Math.max(20, Math.min(58, Math.floor(rowBudget / Math.max(1, rows.length))));
+    sheet.style.setProperty("--urine-print-row-height", rowHeight + "pt");
+
+    const context = document.createElement("canvas").getContext("2d");
+    let nameWidth = 96;
+    if (context) {
+      context.font = "10pt Arial";
+      for (const row of rows) {
+        // Canvas measures in CSS pixels. Convert to points and allow for padding.
+        nameWidth = Math.max(nameWidth, context.measureText(row.cells[0].textContent).width * 0.75 + 14);
+      }
+    }
+    sheet.style.setProperty("--urine-print-name-width", Math.ceil(Math.min(nameWidth, width * 0.40)) + "pt");
     byId("printTestRows").innerHTML = rows.map(row => worksheetRow(row.cells[0].textContent, {
       done: row.querySelector('[data-field="done"]').checked,
       result: row.querySelector('[data-field="result"]').value,
