@@ -56,19 +56,21 @@ html body.kbrh-single-sidebar > main.cms-chart-main, main.cms-chart-main {
 .cms-status.error { color: #b91c1c; }
 
 #urineTestPrint { display: none; }
-@page urine-test-sheet { size: letter portrait; margin: 0.55in; }
+@page urine-test-portrait { size: letter portrait; margin: 0.5in; }
+@page urine-test-landscape { size: letter landscape; margin: 0.5in; }
 @media print {
   html body:has(> #urineTestPrint) {
-    page: urine-test-sheet; display: block !important; margin: 0 !important; padding: 0 !important;
+    page: urine-test-portrait; display: block !important; margin: 0 !important; padding: 0 !important;
     width: auto !important; min-width: 0 !important; height: auto !important; overflow: visible !important;
   }
+  html body[data-urine-print-orientation="landscape"]:has(> #urineTestPrint) { page: urine-test-landscape; }
   html body:has(> #urineTestPrint) > :not(#urineTestPrint) { display: none !important; }
   #urineTestPrint { display: block !important; color: #111; font: 10pt/1.25 Arial, sans-serif; }
   #urineTestPrint h1 { margin: 0 0 4pt; font-size: 17pt; }
   #urineTestPrint p { margin: 0 0 7pt; }
   #urineTestPrint table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   #urineTestPrint th, #urineTestPrint td { border: 1px solid #555; padding: 4pt; text-align: left; }
-  #urineTestPrint td { height: 22pt; overflow-wrap: anywhere; }
+  #urineTestPrint td { height: var(--urine-print-row-height, 22pt); overflow-wrap: anywhere; }
   #urineTestPrint tr { break-inside: avoid; }
   #urineTestPrint th:nth-child(1) { width: 30%; }
   #urineTestPrint th:nth-child(2) { width: 9%; }
@@ -85,6 +87,12 @@ html body.kbrh-single-sidebar > main.cms-chart-main, main.cms-chart-main {
     <div class="cms-tools">
       <label>Test date <input id="testDate" type="date" required></label>
       <label>Saved test dates <select id="savedTestDate" disabled><option value="">Choose a saved date…</option></select></label>
+      <label>Print orientation
+        <select id="printOrientation">
+          <option value="portrait">Portrait</option>
+          <option value="landscape">Landscape</option>
+        </select>
+      </label>
       <button id="printTests" type="button" disabled>Print Worksheet</button>
     </div>
     <div class="cms-status" id="testStatus" role="status">Loading…</div>
@@ -115,6 +123,6 @@ html body.kbrh-single-sidebar > main.cms-chart-main, main.cms-chart-main {
 <script src="auth.js?v=5.45"></script>
 <script src="data-store.js?v=5.45"></script>
 <script>requireLogin();</script>
-<script src="urine-tests.js?v=5.59"></script>
+<script src="urine-tests.js?v=5.70"></script>
 <script src="chat-floating.js?v=5.40"></script>
 <script src="kbrh-sidebar.js?v=5.43"></script></body></html>

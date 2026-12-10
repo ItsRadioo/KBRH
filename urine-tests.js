@@ -94,8 +94,14 @@
   }
 
   function preparePrint() {
+    const landscape = byId("printOrientation").value === "landscape";
+    document.body.dataset.urinePrintOrientation = landscape ? "landscape" : "portrait";
     byId("printTestDate").textContent = testDate.value;
     const rows = [...tableBody.querySelectorAll("tr[data-id]")];
+    // Letter paper minus margins and space for the heading and column headers.
+    const rowBudget = landscape ? 465 : 645;
+    const rowHeight = Math.max(20, Math.min(36, Math.floor(rowBudget / Math.max(1, rows.length))));
+    byId("urineTestPrint").style.setProperty("--urine-print-row-height", rowHeight + "pt");
     byId("printTestRows").innerHTML = rows.map(row => worksheetRow(row.cells[0].textContent, {
       done: row.querySelector('[data-field="done"]').checked,
       result: row.querySelector('[data-field="result"]').value,
