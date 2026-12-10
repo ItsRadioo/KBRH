@@ -6,7 +6,7 @@
  ['HOUSE OPERATIONS','calendar-days',[['operations.html','Daily Operations','calendar'],['assignment-board.html','Assignment Board','layout-grid'],['bed-readiness.html','Bed Readiness','check-square'],['bus-passes.html','Bus Passes','ticket'],['tool-signout.html','Tool Signout','wrench']]],
  ['CHORES & CHECKLISTS','check-square',[['house-chores.html','House Chores','check-square'],['meal-chores.html','Meal Chores','utensils'],['chore-checks.html','Chore Checks','check-circle'],['electronics-turn-in.html','Electronics Turn-In','smartphone'],['charts.html','Resident Checklists','chart-column']]],
  ['RESIDENT RECORDS','file-text',[['incident-report.html','Incident Reports','file-text'],['verbalwarning.html','Verbal Warnings','alert-triangle'],['writeups.html','Write-Up Counts','file-text']]],
- ['STAFF','contact',[['staff-list.html','Staff Contacts','users'],['chat.html','Staff Chat','message-square'],['staff-profile.html','My Profile','user']]],
+ ['STAFF','contact',[['staff-list.html','Staff Contacts','users'],['resident-birthdays.html','Resident Birthdays','calendar-days'],['chat.html','Staff Chat','message-square'],['staff-profile.html','My Profile','user']]],
  ['REPORTS & ADMIN','chart-column',[['urine-tests.html','House-Wide Urine Tests','check-square'],['reports.html','Reports','file-bar-chart'],['audit-log.html','Audit Log','history'],['settings.html','Settings','settings'],['staff-accounts.html','Staff Accounts','user-cog'],['system-health.html','System Health','activity']]]
  ];
  // Consistent local outline icons; no font or external image request required.
@@ -84,6 +84,8 @@
           .find(([page])=>kbrhPageAllowed(page,kbrhStaffProfile));
         if (!view) a.remove();
         else if (view[1] !== 'phase1') a.setAttribute('href','roster.html?view='+view[1]);
+      } else if (href === 'resident-birthdays.html') {
+        if (kbrhStaffProfile.lookupFailed || !['roster.html','phase2.html'].some(page=>kbrhPageAllowed(page,kbrhStaffProfile))) a.remove();
       } else if (!kbrhPageAllowed(href.split('?')[0],kbrhStaffProfile)) a.remove();
     });
     nav.querySelectorAll('details').forEach(group=>{if(!group.querySelector('a'))group.remove();});

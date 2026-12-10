@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Resident Birthdays | KBRH</title><link rel="stylesheet" href="style.css?v=5.40"></head>
+<body><main><section class="card wide"><h1>Resident Birthdays</h1>
+<p id="birthdayStatus" role="status">Loading birthdays…</p>
+<div class="table-wrap"><table><thead><tr><th scope="col">Resident</th><th scope="col">Birthday</th><th scope="col">Roster</th></tr></thead><tbody id="birthdayRows"></tbody></table></div>
+</section></main>
+<script src="date-defaults.js?v=5.40"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js?v=5.40"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+<script src="storage-codec.js?v=5.45"></script>
+<script src="storage-client.js?v=5.47"></script>
+<script src="auth.js?v=5.69"></script>
+<script src="data-store.js?v=5.45"></script>
+<script src="chat-floating.js?v=5.40"></script>
+<script src="kbrh-sidebar.js?v=5.69"></script>
+<script>requireLogin();</script><script src="resident-birthdays.js"></script>
+</body></html>
