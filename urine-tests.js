@@ -104,12 +104,25 @@
     const rowHeight = Math.max(20, Math.min(58, Math.floor(rowBudget / Math.max(1, rows.length))));
     sheet.style.setProperty("--urine-print-row-height", rowHeight + "pt");
 
-    byId("printTestRows").innerHTML = rows.map(row => worksheetRow(row.cells[0].textContent, {
+    const printRows = byId("printTestRows");
+    printRows.innerHTML = rows.map(row => worksheetRow(row.cells[0].textContent, {
       done: row.querySelector('[data-field="done"]').checked,
       result: row.querySelector('[data-field="result"]').value,
       testedFor: row.querySelector('[data-field="testedFor"]').value,
       expectedSubstances: [...(expectedDialog?.dataset.residentId === row.dataset.id ? expectedDialog : row).querySelectorAll('[data-field="expectedSubstances"]:checked')].map(input => input.value)
     })).join("") || worksheetRow("", {});
+
+    const context = document.createElement("canvas").getContext("2d");
+    if (!context) return;
+    const fontSize = landscape ? 10 : 11;
+    // The name column uses 19% of the printable letter width. Allow for cell padding.
+    const usableWidth = ((landscape ? 720 : 540) * 0.19 - 12) / 0.75;
+    context.font = fontSize + "pt Arial";
+    for (const row of printRows.rows) {
+      const cell = row.cells[0];
+      const measured = context.measureText(cell.textContent).width;
+      if (measured > usableWidth) cell.style.fontSize = (fontSize * usableWidth / measured).toFixed(2) + "pt";
+    }
   }
 
   function render() {
