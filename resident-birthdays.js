@@ -1,12 +1,18 @@
 (() => {
-  const rows = document.getElementById("birthdayRows");
+  const groups = Object.fromEntries(["phase1", "phase2"].map(phase => {
+    const section = document.getElementById(phase + "Birthdays");
+    return [phase, {section, rows:section.querySelector("tbody")}];
+  }));
   const status = document.getElementById("birthdayStatus");
   const formatter = new Intl.DateTimeFormat("en-CA", {month:"long", day:"numeric", timeZone:"UTC"});
   let unsubscribe;
 
   auth.onAuthStateChanged(async user => {
     unsubscribe?.();
-    rows.replaceChildren();
+    for (const {section, rows} of Object.values(groups)) {
+      section.hidden = true;
+      rows.replaceChildren();
+    }
     if (!user) return;
     const profile = await loadCurrentStaffProfile();
     if (auth.currentUser?.uid !== user.uid || profile?.lookupFailed ||
@@ -30,14 +36,23 @@
         const day = dob.slice(5);
         return [{name,phase,date,day,order:(day < today ? "1" : "0") + day}];
       }).sort((a,b) => a.order.localeCompare(b.order) || a.name.localeCompare(b.name,"en-CA"));
-      rows.replaceChildren();
-      for (const item of birthdays) {
-        const row = rows.insertRow();
-        row.insertCell().textContent = item.name;
-        row.insertCell().textContent = formatter.format(item.date) + (item.day === today ? " · Today" : "");
-        row.insertCell().textContent = item.phase === "phase2" ? "Phase 2" : "Phase 1";
+      for (const [phase, {section, rows}] of Object.entries(groups)) {
+        section.hidden = !allowed[phase];
+        rows.replaceChildren();
+        if (!allowed[phase]) continue;
+        const entries = birthdays.filter(item => item.phase === phase);
+        for (const item of entries) {
+          const row = rows.insertRow();
+          row.insertCell().textContent = item.name;
+          row.insertCell().textContent = formatter.format(item.date) + (item.day === today ? " · Today" : "");
+        }
+        if (!entries.length) {
+          const cell = rows.insertRow().insertCell();
+          cell.colSpan = 2;
+          cell.textContent = "No birthdays on file for current residents.";
+        }
       }
-      status.textContent = birthdays.length ? "Upcoming birthdays first." : "No birthdays on file for your active rosters.";
+      status.textContent = "Upcoming birthdays first in each phase.";
     });
   });
 })();
