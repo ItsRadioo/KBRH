@@ -87,81 +87,42 @@
     return `Weekend-Menu-Chores-${stamp}.pdf`;
   }
 
-  function drawUnderlinedLabel(doc, text, x, y, centerX){
-    doc.setFont("times","bold");
-    doc.setFontSize(19);
-    const w = doc.getTextWidth(text);
-    const tx = centerX ? x - w/2 : x;
-    doc.text(text, tx, y);
-    doc.setLineWidth(.6);
-    doc.line(tx, y + 2, tx + w, y + 2);
+  function measureDay(doc, row, width, scale) {
+    doc.setFont("times", "normal");
+    doc.setFontSize(15.5 * scale);
+    const wrap = value => doc.splitTextToSize(value || "—", width / 2 - 24);
+    const meals = [["Lunch", wrap(row.lunch)], ["Supper", wrap(row.supper)]];
+    if (row.day === "Sunday") meals.push(["Dessert", wrap(row.dessert)]);
+    const chore = wrap(row.chore);
+    const mealsHeight = meals.reduce((total, [,lines]) => total + 24 + lines.length * 18, 0);
+    const choreHeight = 24 + chore.length * 18;
+    return {day:row.day, meals, chore, height:(36 + Math.max(mealsHeight, choreHeight)) * scale};
   }
 
-  function textBlockHeight(doc, value, width, fontSize=15.5){
-    doc.setFont("times","normal");
-    doc.setFontSize(fontSize);
-    const lines = doc.splitTextToSize(value || "—", width);
-    return Math.max(18, lines.length * (fontSize * 1.16));
-  }
-
-  function measureDayHeight(doc, row, colW){
-    const valueW = colW - 28;
-    const labelH = 28;
-    const gap = 18;
-    const mealValues = [row.lunch, row.supper];
-    if(row.day === "Sunday") mealValues.push(row.dessert);
-    let mealsH = 10;
-    mealValues.forEach((v, i) => {
-      mealsH += labelH + textBlockHeight(doc, v, valueW);
-      if(i < mealValues.length - 1) mealsH += gap;
-    });
-    mealsH += 12;
-    const choreH = 10 + labelH + 20 + textBlockHeight(doc, row.chore, valueW) + 12;
-    return Math.max(row.day === "Sunday" ? 205 : 145, mealsH, choreH) + 28;
-  }
-
-  function drawDay(doc, row, x, y, width, height){
-    const titleH = 28;
-    const contentY = y + titleH;
-    const colW = width / 2;
-    const contentH = height - titleH;
-
+  function drawDay(doc, day, x, y, width, scale) {
+    const divider = y + 28 * scale;
+    const middle = x + width / 2;
     doc.setDrawColor(20,20,20);
     doc.setLineWidth(.8);
-    doc.rect(x, y, width, height);
-    doc.line(x, contentY, x + width, contentY);
-    doc.line(x + colW, contentY, x + colW, y + height);
+    doc.rect(x, y, width, day.height);
+    doc.line(x, divider, x + width, divider);
+    doc.line(middle, divider, middle, y + day.height);
+    doc.setFont("times", "bold");
+    doc.setFontSize(20 * scale);
+    doc.text(day.day, middle, y + 20 * scale, {align:"center"});
 
-    doc.setFont("times","bold");
-    doc.setFontSize(20);
-    doc.text(row.day, x + width/2, y + 20, {align:"center"});
-
-    const leftCenter = x + colW/2;
-    const rightCenter = x + colW + colW/2;
-    const valueWidth = colW - 30;
-    let ly = contentY + 25;
-
-    const drawMealSection = (label, value) => {
-      drawUnderlinedLabel(doc, label, leftCenter, ly, true);
-      ly += 22;
-      doc.setFont("times","normal");
-      doc.setFontSize(15.5);
-      const lines = doc.splitTextToSize(value || "—", valueWidth);
-      doc.text(lines, leftCenter, ly, {align:"center", lineHeightFactor:1.16});
-      ly += Math.max(18, lines.length * 18) + 17;
-    };
-
-    drawMealSection("Lunch", row.lunch);
-    drawMealSection("Supper", row.supper);
-    if(row.day === "Sunday") drawMealSection("Dessert", row.dessert);
-
-    let ry = contentY + 25;
-    drawUnderlinedLabel(doc, "Chore", rightCenter, ry, true);
-    ry += 42;
-    doc.setFont("times","normal");
-    doc.setFontSize(15.5);
-    const choreLines = doc.splitTextToSize(row.chore || "—", valueWidth);
-    doc.text(choreLines, rightCenter, ry, {align:"center", lineHeightFactor:1.16});
+    function drawBlock(label, lines, center, top) {
+      doc.setFont("times", "bold");
+      doc.setFontSize(16 * scale);
+      doc.text(label, center, top + 16 * scale, {align:"center"});
+      doc.setFont("times", "normal");
+      doc.setFontSize(15.5 * scale);
+      doc.text(lines, center, top + 36 * scale, {align:"center", lineHeightFactor:1.16});
+      return top + (24 + lines.length * 18) * scale;
+    }
+    let mealTop = divider + 2 * scale;
+    for (const [label, lines] of day.meals) mealTop = drawBlock(label, lines, x + width / 4, mealTop);
+    drawBlock("Chore", day.chore, x + width * .75, divider + 2 * scale);
   }
 
   function generatePdf(){
@@ -186,18 +147,20 @@
     const marginTop = 42;
     const marginBottom = 42;
     const width = pageW - marginX * 2;
-    const colW = width / 2;
-    let y = marginTop;
+    const availableHeight = pageH - marginTop - marginBottom;
+    let scale = 1;
+    let days = rows.map(row => measureDay(doc, row, width, scale));
+    const totalHeight = () => days.reduce((total, day) => total + day.height, 0);
+    while (totalHeight() > availableHeight) {
+      scale *= (availableHeight - 1) / totalHeight();
+      days = rows.map(row => measureDay(doc, row, width, scale));
+    }
 
-    rows.forEach((row, index) => {
-      const h = measureDayHeight(doc, row, colW);
-      if(index > 0 && y + h > pageH - marginBottom){
-        doc.addPage();
-        y = marginTop;
-      }
-      drawDay(doc, row, marginX, y, width, h);
-      y += h;
-    });
+    let y = marginTop;
+    for (const day of days) {
+      drawDay(doc, day, marginX, y, width, scale);
+      y += day.height;
+    }
 
     doc.save(pdfFileName());
   }
