@@ -1,123 +1,33 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Equipment &amp; Transportation | KBRH</title><link href="style.css?v=5.40" rel="stylesheet"/><link rel="stylesheet" href="kbrh-modern.css?v=shared1" data-original-file="kbrh-modern.css"><script src="date-defaults.js?v=5.40"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script><script src="firebase-config.js?v=5.40"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+<html lang="en"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>Daily Operations | KBRH</title><link href="style.css?v=5.40" rel="stylesheet"/><link rel="stylesheet" href="kbrh-modern.css?v=shared1" data-original-file="kbrh-modern.css"><script src="date-defaults.js?v=5.40"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script><script src="firebase-config.js?v=5.40"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
 <script src="storage-codec.js?v=5.45"></script>
-<script src="storage-client.js?v=5.47"></script><script src="auth.js?v=5.45"></script><script>requireLogin();</script><link rel="stylesheet" href="kbrh-ui-upgrade.css?v=shared1" data-original-file="kbrh-ui-upgrade.css"><link rel="stylesheet" href="kbrh-v5-page.css?v=shared1" data-original-file="kbrh-v5.css"><style data-original-file="tool-signout.css">
-.tool-heading-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.tool-summary-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 18px}.tool-summary-row>div{border:1px solid var(--border,#d7e0ea);border-radius:12px;padding:12px 14px;background:#f8fafc;display:flex;flex-direction:column;gap:3px}.tool-summary-row strong{font-size:1.35rem}.tool-summary-row span{font-size:.83rem;color:#66758a}.tool-count{white-space:nowrap}.tool-return-btn{white-space:nowrap}.tool-status{display:inline-flex;align-items:center;justify-content:center;min-width:88px;padding:5px 9px;border-radius:999px;font-size:.75rem;font-weight:800;letter-spacing:.03em}.tool-status-available{background:#e5f7ee;color:#17633c;border:1px solid #b9e5ce}.tool-status-out{background:#fff0dc;color:#8a4b00;border:1px solid #efd0a4}.tool-modal-card{width:min(620px,calc(100vw - 28px));max-height:calc(100vh - 28px);display:flex;flex-direction:column}.tool-modal-card .modal-header,.tool-modal-card .modal-footer{flex:0 0 auto}.tool-modal-card .modal-body{overflow-y:auto;overflow-x:hidden;padding:20px}.tool-modal-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.tool-modal-form .full{grid-column:1/-1}.tool-modal-form label{display:block;font-weight:700;margin-bottom:6px}.tool-modal-form input,.tool-modal-form select{width:100%;box-sizing:border-box}.modal-x{min-width:44px;width:44px;height:44px;padding:0;font-size:26px;line-height:1}@media(max-width:760px){.tool-summary-row{grid-template-columns:1fr}.tool-modal-form{grid-template-columns:1fr}.tool-modal-form .full{grid-column:auto}}@media print{header,.v5-page-hero,#addToolBtn,.tool-summary-row,.tool-return-btn,#toolOutCount,.section-title-row button,.v5-sidebar-toggle,.modal{display:none!important}body{background:#fff!important}.card{box-shadow:none!important;border:0!important;padding:0!important}main{margin:0!important;padding:0!important}.card:nth-of-type(1),.card:nth-of-type(2){display:none!important}.table-wrap{overflow:visible!important}table{width:100%!important;border-collapse:collapse!important}th,td{border:1px solid #000!important;padding:8px!important;color:#000!important}h2{color:#000!important}}
-
-/* v5.5.14: Tool dialogs must behave as true centered overlays. */
-.page-tool-signout #addToolModal,
-.page-tool-signout #signOutToolModal{
-  position:fixed!important;
-  inset:0!important;
-  z-index:10050!important;
-  display:flex!important;
-  align-items:center!important;
-  justify-content:center!important;
-  padding:24px!important;
-  background:rgba(7,20,33,.64)!important;
-  backdrop-filter:blur(5px);
-  overflow:auto!important;
-}
-.page-tool-signout #addToolModal.hidden,
-.page-tool-signout #signOutToolModal.hidden{
-  display:none!important;
-}
-.page-tool-signout #addToolModal .tool-modal-card,
-.page-tool-signout #signOutToolModal .tool-modal-card{
-  position:relative!important;
-  margin:auto!important;
-  width:min(620px,calc(100vw - 48px))!important;
-  max-height:calc(100vh - 48px)!important;
-  overflow:hidden!important;
-  display:flex!important;
-  flex-direction:column!important;
-  border:1px solid #cad6e2!important;
-  border-radius:17px!important;
-  background:#fff!important;
-  box-shadow:0 24px 80px rgba(3,18,30,.34)!important;
-}
-.page-tool-signout .tool-modal-card .modal-header{
-  display:flex!important;
-  align-items:flex-start!important;
-  justify-content:space-between!important;
-  gap:16px!important;
-  flex:0 0 auto!important;
-  padding:18px 22px!important;
-  background:#f7f9fc!important;
-  border-bottom:1px solid #d9e2eb!important;
-}
-.page-tool-signout .tool-modal-card .modal-header h2{margin:0!important;}
-.page-tool-signout .tool-modal-card .modal-header .hint{margin:4px 0 0!important;}
-.page-tool-signout .tool-modal-card .modal-body{
-  flex:1 1 auto!important;
-  min-height:0!important;
-  overflow-y:auto!important;
-  overflow-x:hidden!important;
-  padding:20px 22px!important;
-}
-.page-tool-signout .tool-modal-card .modal-footer{
-  display:flex!important;
-  justify-content:flex-end!important;
-  gap:10px!important;
-  flex:0 0 auto!important;
-  padding:14px 22px!important;
-  background:#f7f9fc!important;
-  border-top:1px solid #d9e2eb!important;
-}
-@media(max-width:640px){
-  .page-tool-signout #addToolModal,
-  .page-tool-signout #signOutToolModal{padding:12px!important;}
-  .page-tool-signout #addToolModal .tool-modal-card,
-  .page-tool-signout #signOutToolModal .tool-modal-card{
-    width:calc(100vw - 24px)!important;
-    max-height:calc(100vh - 24px)!important;
-  }
-}
-
-</style><style>.operations-shell{max-width:1500px;margin:0 auto;padding:18px}.operations-toolbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;padding:14px;border-radius:12px;border:1px solid #d6e0eb;margin-bottom:14px}.operations-toolbar label{font-weight:700}.operations-toolbar select{min-width:240px;padding:10px 12px;border:1px solid #aebdd0;border-radius:8px;background:white;font:inherit}.operations-toolbar a{margin-left:auto}.operations-panel[hidden]{display:none!important}.operations-panel main{padding:0;max-width:none}.operations-panel .modal{z-index:11000}@media(max-width:650px){.operations-shell{padding:10px}.operations-toolbar select{min-width:0;flex:1}}@media print{.operations-toolbar,.operations-heading{display:none!important}.operations-panel[hidden]{display:none!important}}</style><link rel="stylesheet" href="kbrh-sidebar.css?v=shared1" data-original-file="kbrh-sidebar.css"><link rel="stylesheet" href="kbrh-navigation-v2.css?v=shared1" id="kbrh-navigation-v2"><link rel="stylesheet" href="kbrh-clear-nav-headings.css?v=shared1" id="kbrh-clear-nav-headings">
+<script src="storage-client.js?v=5.47"></script><script src="auth.js?v=5.75"></script><link rel="stylesheet" href="kbrh-ui-upgrade.css?v=shared1" data-original-file="kbrh-ui-upgrade.css"><link rel="stylesheet" href="kbrh-v5-page.css?v=shared1" data-original-file="kbrh-v5.css"><link rel="stylesheet" href="kbrh-sidebar.css?v=shared1" data-original-file="kbrh-sidebar.css"><link rel="stylesheet" href="kbrh-navigation-v2.css?v=shared1" id="kbrh-navigation-v2"><link rel="stylesheet" href="kbrh-clear-nav-headings.css?v=shared1" id="kbrh-clear-nav-headings">
 <link rel="stylesheet" href="kbrh-v5-spacing-root-fix.css?v=shared1" id="kbrh-v5-spacing-root-fix">
 <link rel="stylesheet" href="kbrh-authoritative-layout.css?v=shared1" id="kbrh-authoritative-layout">
-<link rel="stylesheet" href="repair-5.40.css?v=5.45"></head><body class="page-tool-signout page-bus-passes page-operations"><main class="operations-shell"><h1 class="operations-heading">Equipment &amp; Transportation</h1><div class="operations-toolbar"><label for="operationView">Tracker</label><select aria-label="Choose tracker" id="operationView"><option value="tools">Tool Sign-Out</option><option value="bus">Bus Pass Tracker</option></select><a href="dashboard.html">Dashboard</a></div><div class="operations-panel" id="operations-tools"><main>
-<section class="card wide"><div class="section-title-row"><div><h2>Tool Inventory</h2><p class="hint">Add each tool once. Use Sign Out to issue it to a resident.</p></div><div class="tool-heading-actions"><span class="v5-page-hero-badge" id="toolStaffBadge">Signed in</span><button id="addToolBtn" type="button">+ Add Tool</button></div></div><div class="tool-summary-row"><div><strong id="inventoryTotal">0</strong><span>Total tools</span></div><div><strong id="inventoryAvailable">0</strong><span>Available</span></div><div><strong id="inventoryOut">0</strong><span>Currently out</span></div></div><div class="table-wrap"><table><thead><tr><th>Tool</th><th>ID #</th><th>Status</th><th>Resident</th><th>Action</th></tr></thead><tbody id="toolInventoryBody"></tbody></table></div></section>
-<section class="card wide"><div class="section-title-row"><div><h2>Tools Currently Out</h2><p class="hint">Return a tool as soon as it is handed back.</p></div><strong class="tool-count" id="toolOutCount">0 out</strong></div><div class="table-wrap"><table><thead><tr><th>Resident Name</th><th>Reason</th><th>Time Out</th><th>Tool</th><th>ID #</th><th>Issued By</th><th>Action</th></tr></thead><tbody id="toolOutBody"></tbody></table></div></section>
-<section class="card wide"><div class="section-title-row"><div><h2>Sign-Out History</h2><p class="hint">Newest records appear first.</p></div><div><button class="secondary" id="toolPrint" type="button">Print Sheet</button></div></div><div class="table-wrap"><table><thead><tr><th>Resident Name</th><th>Reason</th><th>Time Out</th><th>Time In</th><th>Tool</th><th>ID #</th></tr></thead><tbody id="toolHistoryBody"></tbody></table></div></section>
-</main><div aria-labelledby="addToolTitle" aria-modal="true" class="modal hidden" id="addToolModal" role="dialog"><div class="modal-card tool-modal-card"><div class="modal-header"><div><h2 id="addToolTitle">Add Tool</h2><p class="hint">Add a tool to the inventory.</p></div><button aria-label="Close" class="modal-x secondary" data-close-add="" type="button">×</button></div><div class="modal-body"><form class="tool-modal-form" id="addToolForm"><div><label for="inventoryToolName">Tool *</label><input id="inventoryToolName" maxlength="100" placeholder="e.g. Cordless drill" required=""/></div><div><label for="inventoryToolId">ID # *</label><input id="inventoryToolId" maxlength="60" placeholder="Tool ID / asset number" required=""/></div></form></div><div class="modal-footer"><button class="secondary" data-close-add="" type="button">Cancel</button><button form="addToolForm" type="submit">Add Tool</button></div></div></div><div aria-labelledby="signOutToolTitle" aria-modal="true" class="modal hidden" id="signOutToolModal" role="dialog"><div class="modal-card tool-modal-card"><div class="modal-header"><div><h2 id="signOutToolTitle">Sign Out Tool</h2><p class="hint" id="signOutToolSummary"></p></div><button aria-label="Close" class="modal-x secondary" data-close-signout="" type="button">×</button></div><div class="modal-body"><form class="tool-modal-form" id="signOutToolForm"><div><label for="toolResident">Resident Name *</label><select id="toolResident" required=""><option value="">Select resident…</option></select></div><div><label for="toolTimeOut">Time Out *</label><input id="toolTimeOut" required="" type="datetime-local"/></div><div class="full"><label for="toolReason">Reason *</label><input id="toolReason" maxlength="200" placeholder="Reason tool is being issued" required=""/></div></form></div><div class="modal-footer"><button class="secondary" data-close-signout="" type="button">Cancel</button><button form="signOutToolForm" type="submit">Sign Out Tool</button></div></div></div></div><div class="operations-panel" hidden="" id="operations-bus"><main>
-<section class="card wide page-action-card">
-<div class="card-heading-row"><div><h2>Bus Pass Distribution</h2><p class="hint">Record each issue at the time passes are provided.</p></div><button class="primary-action-btn" id="openBusPassModalBtn" type="button">+ Issue Bus Pass</button></div>
-</section>
-<section aria-label="Bus pass summary" class="v5-kpi-strip bus-pass-kpis">
-<article class="v5-kpi"><span class="v5-kpi-label">Passes This Month</span><strong class="v5-kpi-value" id="passesThisMonth">0</strong><span class="v5-kpi-detail">Total individual passes issued</span></article>
-<article class="v5-kpi"><span class="v5-kpi-label">Trips This Month</span><strong class="v5-kpi-value" id="tripsThisMonth">0</strong><span class="v5-kpi-detail">Distribution records</span></article>
-<article class="v5-kpi"><span class="v5-kpi-label">Passes All Time</span><strong class="v5-kpi-value" id="passesAllTime">0</strong><span class="v5-kpi-detail">Recorded in this system</span></article>
-</section>
-<section class="card wide">
-<div class="card-heading-row"><div><h2>Distribution History</h2><p class="hint">Search or filter previous bus pass issues. Records are retained for accountability.</p></div><button class="secondary" id="exportBusPassCsvBtn" type="button">Export CSV</button></div>
-<div class="form-row bus-pass-filter-row">
-<div class="field-group"><label for="busPassSearch">Search</label><input autocomplete="off" id="busPassSearch" placeholder="Resident, destination, staff, notes..." type="search"/></div>
-<div class="field-group"><label for="busPassMonthFilter">Month</label><input id="busPassMonthFilter" type="month"/></div>
-<div class="field-group"><label for="busPassTripFilter">Trip Type</label><select id="busPassTripFilter"><option value="">All trip types</option><option>One-way</option><option>Round trip</option><option>Other</option></select></div>
-<div class="field-group bus-pass-clear-filter"><button class="secondary" id="clearBusPassFiltersBtn" type="button">Clear Filters</button></div>
-</div>
-<div class="table-wrap"><table class="bus-pass-table"><thead><tr><th>Date</th><th>Resident / Recipient</th><th>Destination / Purpose</th><th>Passes</th><th>Trip Type</th><th>Issued By</th><th>Notes</th></tr></thead><tbody id="busPassBody"><tr><td colspan="7">Loading bus pass records…</td></tr></tbody></table></div>
-<p class="hint" id="busPassRecordCount"></p>
-</section>
-</main><div class="modal-backdrop hidden" id="busPassModal">
-<div aria-labelledby="busPassModalTitle" aria-modal="true" class="modal-card wide-modal" role="dialog">
-<div class="modal-title-row"><div><h2 id="busPassModalTitle">Issue Bus Pass</h2><p class="hint">Complete this record before providing the passes.</p></div><button aria-label="Close" class="secondary modal-close-button" id="closeBusPassModalX" type="button">×</button></div>
-<form id="busPassForm">
-<div class="form-row">
-<div class="field-group"><label for="busPassDate">Date Issued</label><input id="busPassDate" required="" type="date"/></div>
-<div class="field-group"><label for="busPassRecipient">Resident / Recipient</label><input autocomplete="off" id="busPassRecipient" list="busPassResidentOptions" placeholder="Start typing a resident name" required=""/><datalist id="busPassResidentOptions"></datalist></div>
-<div class="field-group"><label for="busPassCount"># of Passes Issued</label><input id="busPassCount" max="20" min="1" required="" step="1" type="number" value="2"/></div>
-</div>
-<div class="form-row">
-<div class="field-group"><label for="busPassDestination">Destination / Purpose</label><input id="busPassDestination" maxlength="180" placeholder="e.g. Doctor appointment — Group Health Centre" required="" type="text"/></div>
-<div class="field-group"><label for="busPassTripType">Trip Type</label><select id="busPassTripType" required=""><option value="Round trip">Round trip</option><option value="One-way">One-way</option><option value="Other">Other</option></select></div>
-</div>
-<div class="field-group"><label for="busPassNotes">Notes</label><textarea class="notes-box" id="busPassNotes" maxlength="500" placeholder="Optional relevant notes"></textarea></div>
-<div class="field-group"><label>Issued By</label><input disabled="" id="busPassStaff" type="text"/></div>
-<p class="hint" id="busPassFormStatus"></p>
-<div class="button-row modal-actions"><button class="success" type="submit">Save &amp; Issue Passes</button><button class="secondary" id="cancelBusPassModalBtn" type="button">Cancel</button></div>
-</form>
-</div>
-</div></div></main><script src="data-store.js?v=5.45"></script><script src="dnr.js?v=5.40"></script><script src="tool-signout.js?v=5.40"></script><script src="bus-passes.js?v=5.40"></script><script src="kbrh-ui-upgrade.js?v=5.40"></script><script src="kbrh-v5.js?v=5.40"></script><script src="chat-floating.js?v=5.40"></script><script>(function(){const select=document.getElementById('operationView');const tools=document.getElementById('operations-tools'),bus=document.getElementById('operations-bus');const params=new URLSearchParams(location.search);function show(mode){mode=mode==='bus'?'bus':'tools';select.value=mode;tools.hidden=mode!=='tools';bus.hidden=mode!=='bus';const u=new URL(location.href);u.searchParams.set('mode',mode);history.replaceState(null,'',u.pathname+u.search+u.hash)}select.addEventListener('change',()=>show(select.value));show(params.get('mode'));})();</script><script src="kbrh-sidebar.js?v=5.43"></script></body></html>
+<link rel="stylesheet" href="repair-5.40.css?v=5.45"><style>
+html body.kbrh-single-sidebar > main.operations-shell,
+main.operations-shell { display: block !important; }
+.operations-shell .operations-links { display: flex; flex-wrap: wrap; gap: 12px; }
+</style>
+</head>
+<body class="page-operations">
+<main class="operations-shell">
+  <section class="card wide">
+    <h1>Daily Operations</h1>
+    <div class="operations-links">
+      <a class="button-link" href="tool-signout.html">Tool Signout</a>
+      <a class="button-link" href="bus-passes.html">Bus Passes</a>
+    </div>
+  </section>
+</main>
+<script src="data-store.js?v=5.45"></script>
+<script>
+  const operationMode = new URLSearchParams(location.search).get("mode");
+  if (operationMode === "tools") location.replace("tool-signout.html");
+  else if (operationMode === "bus") location.replace("bus-passes.html");
+  else requireLogin();
+</script>
+<script src="chat-floating.js?v=5.40"></script>
+<script src="kbrh-sidebar.js?v=5.67"></script>
+</body>
+</html>
