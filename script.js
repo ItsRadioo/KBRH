@@ -1,6 +1,32 @@
 let state = defaultAppState();
 let unsubscribeApp = null;
 let isSavingSync = false;
+let choreBaseline = null;
+let choreSavesPending = 0;
+let choreSaveQueue = Promise.resolve();
+const choreFields = ["chores", "residents", "chorePreAdmissionIds", "tableGenerated", "history"];
+const choreValue = value => JSON.stringify(value);
+
+function choreSnapshot(source) {
+  return structuredClone(Object.fromEntries(choreFields.map(key => [key, source[key]])));
+}
+
+async function refreshChoreState() {
+  const latest = await loadAppState();
+  if (choreSavesPending) return;
+  state = latest;
+  choreBaseline = choreSnapshot(latest);
+  ensureStandardChoresExist();
+  syncResidentsFromRoster();
+  autoReturnAwayResidents();
+  render();
+}
+
+window.addEventListener("pageshow", event => {
+  if (event.persisted && auth.currentUser && !choreSavesPending) {
+    refreshChoreState().catch(error => console.error("Could not refresh chore data:", error));
+  }
+});
 
 const OUTDOOR_CHORE = "Outside Yardwork";
 const BATHROOM_CHORE = "Bathroom";
@@ -369,11 +395,34 @@ if (
 async function saveAndRender() {
   ensureStandardChoresExist();
 
+  if (!choreBaseline) return;
+  const before = choreBaseline;
+  const after = choreSnapshot(state);
+  const changed = choreFields.filter(key => choreValue(before[key]) !== choreValue(after[key]));
+  if (!changed.length) return;
+  choreBaseline = after;
+  choreSavesPending++;
+  const save = choreSaveQueue.then(() => kbrhEditAppState(raw => {
+    const latest = normalizeAppState(raw);
+    for (const key of changed) {
+      if (choreValue(latest[key]) !== choreValue(before[key]) &&
+          choreValue(latest[key]) !== choreValue(after[key])) {
+        throw new Error("The chore list changed while you were editing.");
+      }
+    }
+    return Object.fromEntries(changed.map(key => [key, after[key]]));
+  }));
+  choreSaveQueue = save.catch(() => {});
   try {
-    await saveAppState(state);
+    await save;
   } catch (error) {
     console.error("Could not save chore data:", error);
-    alert("Could not save chore data. Check Console for details.");
+    if (!isSavingSync) alert("Your chore change was not saved. Reloading the latest list. Please try again.");
+  } finally {
+    choreSavesPending--;
+    if (!choreSavesPending) {
+      await refreshChoreState().catch(error => console.error("Could not refresh chore data:", error));
+    }
   }
 }
 
@@ -1235,8 +1284,11 @@ document
 auth.onAuthStateChanged(user => {
   if (!user) return;
 
+  unsubscribeApp?.();
   unsubscribeApp = listenToAppState(async nextState => {
+    if (choreSavesPending) return;
     state = nextState;
+    choreBaseline = choreSnapshot(nextState);
 
     const choresChanged =
       ensureStandardChoresExist();
@@ -1260,7 +1312,7 @@ auth.onAuthStateChanged(user => {
       isSavingSync = true;
 
       try {
-        await saveAppState(state);
+        await saveAndRender();
       } catch (error) {
         console.error(
           "Automatic chore sync failed:",
