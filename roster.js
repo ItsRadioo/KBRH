@@ -158,7 +158,7 @@ function getDaysSinceAdmission(client) {
 }
 
 const OPOC_DUE_DAY = 50;
-const OPOC_WARNING_DAY = OPOC_DUE_DAY - 2;
+const OPOC_WARNING_DAY = 45;
 
 function getOPOCStatus(client) {
   const days = getDaysSinceAdmission(client);
