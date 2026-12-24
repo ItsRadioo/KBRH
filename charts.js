@@ -161,16 +161,16 @@ function generateChartPdf(){
     doc.text(range,pageW/2,86,{align:'center'});
     doc.line(pageW/2-78,91,pageW/2+78,91);
     const body=residents.map(r=>{const d=chartState.chartData.laundry[r.id]||{};return [residentName(r),d.date||'',d.checked?'X':''];});
-    const left = 30;
-    const tableWidth = pageW - left * 2;
     doc.setFont("helvetica", "normal");
     doc.setFontSize(12);
     const longestName = body.reduce((width, [name]) => Math.max(width, doc.getTextWidth(name)), 0);
-    const nameWidth = Math.min(tableWidth * 0.55, Math.max(65, Math.ceil(longestName + 16)));
+    const dateWidth = 144;
     const completionWidth = 60;
-    const dateWidth = tableWidth - nameWidth - completionWidth;
+    const nameWidth = Math.min(pageW - 60 - dateWidth - completionWidth, Math.max(65, Math.ceil(longestName + 16)));
+    const tableWidth = nameWidth + dateWidth + completionWidth;
+    const left = (pageW - tableWidth) / 2;
     const startY = 110;
-    const rowHeight = Math.max(23, Math.floor((pageH - startY - 34 - 28) / Math.max(1, body.length)));
+    const rowHeight = 23;
     doc.autoTable({
       startY,
       head:[['Name','Date','']], body,
