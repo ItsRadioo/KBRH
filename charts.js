@@ -163,6 +163,12 @@ function generateChartPdf(){
     const body=residents.map(r=>{const d=chartState.chartData.laundry[r.id]||{};return [residentName(r),d.date||'',d.checked?'X':''];});
     const left = 30;
     const tableWidth = pageW - left * 2;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(12);
+    const longestName = body.reduce((width, [name]) => Math.max(width, doc.getTextWidth(name)), 0);
+    const nameWidth = Math.min(tableWidth * 0.55, Math.max(65, Math.ceil(longestName + 16)));
+    const completionWidth = 60;
+    const dateWidth = tableWidth - nameWidth - completionWidth;
     const startY = 110;
     const rowHeight = Math.max(23, Math.floor((pageH - startY - 34 - 28) / Math.max(1, body.length)));
     doc.autoTable({
@@ -173,7 +179,7 @@ function generateChartPdf(){
       tableWidth,
       styles:{font:'helvetica',fontSize:12,cellPadding:{top:4,right:5,bottom:4,left:5},textColor:[0,0,0],lineColor:[0,0,0],lineWidth:.65,valign:'middle'},
       bodyStyles:{minCellHeight:rowHeight},
-      columnStyles:{0:{cellWidth:tableWidth-210,halign:'left'},1:{cellWidth:150,halign:'center'},2:{cellWidth:60,halign:'center'}},
+      columnStyles:{0:{cellWidth:nameWidth,halign:'left'},1:{cellWidth:dateWidth,halign:'center'},2:{cellWidth:completionWidth,halign:'center'}},
       pageBreak:'avoid',rowPageBreak:'avoid'
     });
   } else {
