@@ -154,22 +154,26 @@ function generateChartPdf(){
     const start=chartState.chartData.laundryStartDate||'';
     const end=addDays(start,6);
     doc.setFont('helvetica','bold'); doc.setFontSize(20);
-    doc.text('Resident Laundry Checklist',pageW/2,92,{align:'center'});
-    doc.setLineWidth(.8); doc.line(pageW/2-120,97,pageW/2+120,97);
+    doc.text('Resident Laundry Checklist',pageW/2,56,{align:'center'});
+    doc.setLineWidth(.8); doc.line(pageW/2-120,61,pageW/2+120,61);
     doc.setFontSize(13);
     const range=start?`${shortPdfDate(start)} - ${shortPdfDate(end)}`:'DATE: __________________';
-    doc.text(range,pageW/2,122,{align:'center'});
-    doc.line(pageW/2-78,127,pageW/2+78,127);
+    doc.text(range,pageW/2,86,{align:'center'});
+    doc.line(pageW/2-78,91,pageW/2+78,91);
     const body=residents.map(r=>{const d=chartState.chartData.laundry[r.id]||{};return [residentName(r),d.date||'',d.checked?'X':''];});
-    const tableWidth=500, left=(pageW-tableWidth)/2;
+    const left = 30;
+    const tableWidth = pageW - left * 2;
+    const startY = 110;
+    const rowHeight = Math.max(23, Math.floor((pageH - startY - 34 - 28) / Math.max(1, body.length)));
     doc.autoTable({
-      startY:164,
+      startY,
       head:[['Name','Date','']], body,
       theme:'grid',
-      margin:{left,right:left},
+      margin:{left,right:left,bottom:34},
       tableWidth,
-      styles:{font:'helvetica',fontSize:12,cellPadding:{top:4,right:5,bottom:4,left:5},textColor:[0,0,0],lineColor:[0,0,0],lineWidth:.65,minCellHeight:23,valign:'middle'},
-      columnStyles:{0:{cellWidth:300,halign:'left'},1:{cellWidth:145,halign:'center'},2:{cellWidth:55,halign:'center'}},
+      styles:{font:'helvetica',fontSize:12,cellPadding:{top:4,right:5,bottom:4,left:5},textColor:[0,0,0],lineColor:[0,0,0],lineWidth:.65,valign:'middle'},
+      bodyStyles:{minCellHeight:rowHeight},
+      columnStyles:{0:{cellWidth:tableWidth-210,halign:'left'},1:{cellWidth:150,halign:'center'},2:{cellWidth:60,halign:'center'}},
       pageBreak:'avoid',rowPageBreak:'avoid'
     });
   } else {
