@@ -160,12 +160,28 @@ function generateChartPdf(){
     const range=start?`${shortPdfDate(start)} - ${shortPdfDate(end)}`:'DATE: __________________';
     doc.text(range,pageW/2,86,{align:'center'});
     doc.line(pageW/2-78,91,pageW/2+78,91);
-    const body=residents.map(r=>{const d=chartState.chartData.laundry[r.id]||{};return [residentName(r),d.date||'',d.checked?'X':''];});
+    const shortNames = residents.map(resident => {
+      if (resident.pendingAdmission || !resident.firstName?.trim()) return residentName(resident);
+      const initials = String(resident.lastName || "").trim().split(/[\s-]+/)
+        .map(part => part.charAt(0).toUpperCase()).join("");
+      return [resident.firstName.trim(), initials].filter(Boolean).join(" ");
+    });
+    const nameCounts = new Map();
+    for (const name of shortNames) {
+      const key = name.toLocaleLowerCase("en-CA");
+      nameCounts.set(key, (nameCounts.get(key) || 0) + 1);
+    }
+    const body = residents.map((resident, index) => {
+      const record = chartState.chartData.laundry[resident.id] || {};
+      const shortName = shortNames[index];
+      const name = nameCounts.get(shortName.toLocaleLowerCase("en-CA")) > 1 ? residentName(resident) : shortName;
+      return [name, record.date || "", record.checked ? "X" : ""];
+    });
     doc.setFont("helvetica", "normal");
     doc.setFontSize(12);
     const longestName = body.reduce((width, [name]) => Math.max(width, doc.getTextWidth(name)), 0);
     const dateWidth = 144;
-    const completionWidth = 60;
+    const completionWidth = 32;
     const nameWidth = Math.min(pageW - 60 - dateWidth - completionWidth, Math.max(65, Math.ceil(longestName + 16)));
     const tableWidth = nameWidth + dateWidth + completionWidth;
     const left = (pageW - tableWidth) / 2;
