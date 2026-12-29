@@ -211,8 +211,8 @@ function adoptWaitlistState(state) {
 }
 
 async function saveWaitlist() {
+  // Ordering actions resequence explicitly. A profile edit must not save unrelated positions.
   const before = structuredClone(waitlistSavedView);
-  resequenceActiveWaitlist();
   const edited = normalizeAppState({waitlist:waitlistState.waitlist}).waitlist;
   let auditBefore, auditAfter;
   try {
