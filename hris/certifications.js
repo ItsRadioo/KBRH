@@ -9,6 +9,7 @@ window.KBRHCerts=(()=>{
  }
  function list(staff,training,now=date()){
   return staff.filter(p=>p.status!=="Inactive").map(p=>{
+   if(p.firstAidCprExempt===true)return {p,type:types[2],days:null,state:"Exempt",exempt:true,warning:false};
    const latest=types.slice(0,2).map(type=>{
    const records=training.filter(x=>x.person===p.id&&[type,types[2]].includes(category(x))&&(!x.date||x.date<=now));
    return records.sort((a,b)=>(b.due||"").localeCompare(a.due||"")||(b.date||"").localeCompare(a.date||""))[0];
