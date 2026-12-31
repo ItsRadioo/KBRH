@@ -2,3 +2,15 @@
 @media(max-width:820px){#app{display:block}aside{height:auto;position:static;padding:14px}nav{display:flex;overflow:auto;white-space:nowrap}aside p{display:none}aside a,#logout{display:inline-block;width:auto;margin:4px 0;border:0}main{padding:12px}.form{grid-template-columns:1fr}h1{font-size:24px}}
 @media print{@page{size:landscape;margin:8mm}aside,header,button,.tools,#alert,dialog{display:none!important}#app{display:block}main,td,th,.shift td,.shift input{padding:2px;font-size:9pt}table{table-layout:fixed}.box{overflow:visible;max-height:none}td,th{white-space:normal;overflow-wrap:anywhere}.shift input{width:100%;border:none}.shift td:first-child,.shift th:first-child{width:100px}tr{break-inside:avoid}}
 dialog article{overflow-wrap:anywhere}.shift td:first-child{min-width:134px}.shift input{min-width:106px}@media print{.shift input,.shift td:first-child{min-width:0}}
+.shift input{width:182px}.shift small{display:block;font-size:12px;letter-spacing:0;white-space:pre-line}
+#warnings:not(:empty){white-space:pre-line;padding:10px 14px;border-left:4px solid #c1791e;background:#fff1d6;margin-bottom:12px;max-height:175px;overflow:auto}
+#staff .recordRows td{white-space:pre-line;text-align:center}#staff th{text-align:center}#staff tr:is(:nth-child(8),:nth-child(16),:nth-child(17)) td{font-weight:bold;background:#dcefeb}
+#staff .box{max-height:none}#staff td:first-child,#staff th:first-child{text-align:left}
+@media print{
+ #view:has(#staff)>:not(#staff){display:none!important}
+ #staff[hidden]{display:block!important}
+ #staff section+section{break-before:page}
+ #staff td,#staff th{font-size:9pt;padding:4px 1px;white-space:pre-line;position:static}
+ #staff .box{overflow:visible}#staff h2,#staff p{margin:0 0 4px}
+ #staff:empty:after{content:"No printable schedule. Check shift entries."}
+}

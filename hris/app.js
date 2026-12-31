@@ -31,7 +31,7 @@ function safe(){return uid&&auth.currentUser?.uid===uid&&auth.currentUser.email=
 function guard(){return !dirty||confirm("Discard unsaved changes?")}
 function notify(s){$("alert").textContent=s}
 function reset(){
- epoch++;$("app").inert=false;$("dialog").inert=false;uid="";dirty=false;busy=false;plan=[];filtered=[];audit=[];page="home";
+ epoch++;neighbours=[];$("app").inert=false;$("dialog").inert=false;uid="";dirty=false;busy=false;plan=[];filtered=[];audit=[];page="home";
  for(const k of keys)data[k]=[];
  $("dialog").close();$("dialog").replaceChildren();$("view").replaceChildren();$("app").hidden=true;$("gate").hidden=false;$("fields").hidden=true;$("login").reset();notify("")
 }
@@ -194,30 +194,92 @@ function reports(){
  }
  $("from").onchange=$("through").onchange=run;$("print").onclick=()=>print();run()
 }
-function duration(value){
- if(!value.trim())return 0;
- const m=value.trim().match(/^(\d{1,2})(?::([0-5]\d))?\s*[-–]\s*(\d{1,2})(?::([0-5]\d))?$/);
- if(!m||+m[1]>23||+m[3]>23)return NaN;
- const cycle=(+m[1]>12||+m[3]>12||!+m[1]||!+m[3])?1440:720;
- const delta=(m[3]-m[1])*60+(+m[4]||0)-(+m[2]||0);
- return (delta+cycle)%cycle||NaN;
+// Unpadded legacy entries follow KBRH's three shifts. Padded HHMM is explicit.
+function parseDay(value){
+ if(!value.trim()||/^off$/i.test(value.trim()))return [];
+ const segments=[];
+ for(const raw of value.split("/")){
+ const m=raw.trim().match(/^(\d{1,2})(?::?([0-5]\d))?\s*([ap]m?)?\s*[-–—]\s*(\d{1,2})(?::?([0-5]\d))?\s*([ap]m?)?$/i);
+ if(!m)return null;
+ const h=+m[1],k=+m[4],a=m[3],b=m[6];
+ if(h>23||k>23||!!a!==!!b||a&&(!h||!k||h>12||k>12))return null;
+ const clock=(n,tag)=>tag?n%12+(/^p/i.test(tag)?12:0):n;
+ let start=clock(h,a)*60+Number(m[2]||0),end=clock(k,b)*60+Number(m[5]||0);
+ const legacy=!a&&h&&k&&h<=12&&k<=12&&!/\d{3}/.test(raw)&&!/^0/.test(m[1])&&!/^0/.test(m[4]);
+ if(legacy){
+ const minutes=(end-start+720)%720;
+ if(!minutes)return null;
+ if(h<6||h===11&&k>=6&&k<=10)start+=720;
+ end=start+minutes
+ }else{
+ if(start===end)return null;
+ if(end<start)end+=1440
+ }
+ segments.push({start,end})
+ }
+ return segments.sort((x,y)=>x.start-y.start)
+}
+function clockLabel(minutes){
+ const h=Math.floor(minutes/60)%24,m=minutes%60;
+ return (h%12||12)+(m?":"+String(m).padStart(2,"0"):"")+(h<12?" AM":" PM")
+}
+function shiftText(parts){
+ if(!parts)return "Check entry";
+ return parts.map(s=>clockLabel(s.start)+" – "+clockLabel(s.end)+(s.end>=1440?" (+1)":"")).join("\n")||"OFF"
+}
+let neighbours=[];
+function inspectPerson(p){
+ const days=p.shifts.map(parseDay),issues=days.map(()=>new Set()),segments=[];
+ let invalid=false;
+ function flag(i,msg,block=false){if(issues[i]){issues[i].add(msg);if(block)invalid=true}}
+ function append(parts,i){
+ if(!parts){flag(i,"Invalid shift",true);return}
+ for(const s of parts){
+ const start=i*1440+s.start,end=i*1440+s.end;
+ segments.push({start,end,i});
+ if(i>=0&&i<14){
+ const from=add(first,i),through=add(first,Math.floor((end-1)/1440));
+ if(data.leave.some(x=>x.person===p.id&&x.status==="Approved"&&x.date&&x.date<=through&&(x.end||x.date)>=from))flag(i,"Approved leave")
+ }
+ }
+ }
+ days.forEach(append);
+ neighbours.forEach((rows,n)=>{
+ const other=rows.find(x=>x.id===p.id);
+ if(other)append(parseDay(other.shifts[n?0:13]),n?14:-1)
+ });
+ segments.sort((a,b)=>a.start-b.start);
+ for(let j=1;j<segments.length;j++){
+ const a=segments[j-1],b=segments[j],gap=b.start-a.end;
+ if(gap<0){
+ const reason=a.start===b.start&&a.end===b.end?"Duplicate shift":"Overlapping shifts";
+ flag(a.i,reason,true);flag(b.i,reason,true)
+ }else if(a.i!==b.i&&gap<660){
+ const reason="Less than 11 hours between days ("+num(gap/60)+" h)";
+ flag(a.i,reason);flag(b.i,reason)
+ }
+ }
+ const mins=days.map(parts=>parts?parts.reduce((v,s)=>v+s.end-s.start,0):NaN);
+ const total=xs=>xs.reduce((a,b)=>a+b,0)/60,hours=total(mins);
+ const totals=[total(mins.slice(0,7)),total(mins.slice(7)),hours,days.reduce((n,x)=>n+(x?.length||0),0),p.target,p.target==null?null:hours-p.target];
+ return {days,issues,mins,invalid,totals}
 }
 function fresh(){return active().map(p=>({id:p.id,full:display(p),target:p.hours===""||p.hours==null?null:p.hours*2,shifts:Array(14).fill("")}))}
 async function schedule(day){
  if(!day||!guard())return;
  const token=epoch;dirty=false;busy=true;$("view").textContent="Loading schedule…";
  try{
- const snap=await ref(day).get({source:"server"});
+ const [snap,previous,next]=await Promise.all([day,add(day,-14),add(day,14)].map(d=>ref(d).get({source:"server"})));
  if(token!==epoch||!safe())return;
- first=day;plan=snap.data()?.plan||fresh();version=snap.data()?.rev||0;drawSchedule()
+ neighbours=[previous.data()?.plan||[],next.data()?.plan||[]];first=day;plan=snap.data()?.plan||fresh();version=snap.data()?.rev||0;drawSchedule()
  }catch{if(token===epoch)$("view").textContent="Schedule unavailable. Check your connection and reopen Scheduling."}
  finally{if(token===epoch)busy=false}
 }
 function drawSchedule(){
  const dates=Array.from({length:14},(_,i)=>add(first,i)),fmt=d=>new Date(d+"T12:00Z").toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
- $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>11-7 is 8 hours. Use 07:00-19:00 for 12 hours. Amber marks an adjusted shift. Red marks invalid times or approved leave. Blank means off.</p><div id="sheet" class="shift"></div>';
+ $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank. Check the AM/PM preview under shorthand entries. (+1) ends the next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
  $("prev").onclick=()=>schedule(add(first,-14));$("next").onclick=()=>schedule(add(first,14));$("first").onchange=e=>{let d=e.target.value;e.target.value=first;schedule(d)};
- $("print").onclick=()=>print();
+
  $("sync").onclick=()=>{
  if(!confirm("Refresh names and contract hours for this period? Inactive staff with shifts will remain."))return;
  const next=fresh();
@@ -226,31 +288,68 @@ function drawSchedule(){
  };
  $("save").onclick=()=>{
  if(!plan.length)return notify("Add active employees and sync first.");
- if(plan.some(p=>p.shifts.some(s=>!Number.isFinite(duration(s)))))return notify("Correct invalid shifts before saving.");
- if(document.querySelector(".bad")&&!confirm("Some shifts overlap approved leave. Save anyway?"))return;
+ if(checks.some(x=>x.invalid))return notify("Correct invalid shifts before saving.");
+ if($("warnings").textContent&&!confirm("Review the scheduling warnings. Save anyway?"))return;
  write(first,plan,version?"Updated":"Created",first)
  };
- if(!plan.length){$("sheet").textContent="Add an active employee in Employees to begin.";$("export").disabled=true;return}
+ if(!plan.length){$("sheet").textContent="Add an active employee in Employees to begin.";for(const id of ["save","print","export","preview"])$(id).disabled=true;return}
  const labels=["Day",...plan.map(p=>p.full)],datesAndTotals=[...dates.slice(0,7),"Week 1 hours",...dates.slice(7),"Week 2 hours","Scheduled hours","Shifts","Contract hours","Difference"];
  const rows=datesAndTotals.map((d,j)=>[dates.includes(d)?fmt(d):d,...plan.map((p,c)=>{
  const i=dates.indexOf(d);
- return i<0?"":'<input maxlength="15" data-i="'+i+'" data-c="'+c+'" autocomplete="off" aria-label="'+esc(p.full+" "+d)+'" value="'+esc(p.shifts[i])+'">'
+ return i<0?"":'<input maxlength="180" data-i="'+i+'" data-c="'+c+'" autocomplete="off" aria-label="'+esc(p.full+" "+d)+'" value="'+esc(p.shifts[i])+'"><small></small>'
  })]);
  $("sheet").innerHTML=table(labels,rows);
  const cells=$("sheet").querySelector("tbody").rows;
+ const checks=[];
  function calc(c){
- const p=plan[c],mins=p.shifts.map(duration),total=a=>a.reduce((a,b)=>a+b,0)/60;
- [total(mins.slice(0,7)),total(mins.slice(7)),total(mins),mins.filter(Boolean).length,p.target,p.target==null?null:total(mins)-p.target].forEach((v,i)=>{
- const tr=cells[[7,15,16,17,18,19][i]];tr.className="sum";tr.cells[c+1].textContent=v==null?"—":Number.isFinite(v)?num(v):"Check"
+ const p=plan[c],check=checks[c]=inspectPerson(p);
+ check.totals.forEach((v,i)=>{
+ const tr=cells[[7,15,16,17,18,19][i]];tr.className="sum";tr.cells[c+1].textContent=v==null?"—":check.invalid&&i!==4?"Check":num(v)
+ });
+ check.days.forEach((parts,i)=>{
+ const el=cells[i+(i>=7?1:0)].cells[c+1].querySelector("input");
+ const m=check.mins[i],problems=[...check.issues[i]];
+ el.className=problems.length?"bad":m&&m!==480?"warn":"";
+ el.title=[shiftText(parts),...problems].join("\n");
+ el.nextElementSibling.textContent=parts?.length?shiftText(parts):""
  })
  }
- $("sheet").querySelectorAll("input").forEach(el=>{
- const i=+el.dataset.i,c=+el.dataset.c,p=plan[c],away=data.leave.some(x=>x.person===p.id&&x.status==="Approved"&&x.date<=dates[i]&&x.end>=dates[i]);
- function mark(){const m=duration(el.value);el.className=isNaN(m)||away&&m?"bad":m&&m!==480?"warn":"";el.title=isNaN(m)?"Invalid shift":away?"Approved leave":num(m/60)+" hours";el.placeholder=away?"Leave":""}
- el.oninput=()=>{p.shifts[i]=el.value;mark();calc(c);dirty=true;notify("Unsaved schedule changes.")};mark()
+ function update(){
+ const warnings=[];
+ checks.forEach(({issues,totals,invalid},c)=>{
+ const who=plan[c].full;
+ issues.forEach((set,i)=>{if(set.size)warnings.push(who+" · "+fmt(dates[i])+" · "+[...set].join(", "))});
+ if(!invalid&&totals[5]>0)warnings.push(who+" · "+num(totals[5])+" hours over contract")
  });
- plan.forEach((_,i)=>calc(i));
- $("export").onclick=()=>csv([labels,...Array.from(cells,(tr,i)=>[datesAndTotals[i],...Array.from(tr.cells).slice(1).map(td=>td.querySelector("input")?.value??td.textContent)])])
+ $("warnings").textContent=warnings.join("\n");
+ $("staff").hidden=true;$("staff").replaceChildren();$("preview").textContent="Generate staff schedule";
+ $("sheet").hidden=false;
+ const invalid=checks.some(x=>x.invalid);
+ for(const id of ["print","export","preview","save"])$(id).disabled=invalid;
+ if(invalid)return;
+ const staffRows=datesAndTotals.slice(0,17).map((d,j)=>[dates.includes(d)?fmt(d):d,...checks.map(check=>dates.includes(d)?shiftText(check.days[dates.indexOf(d)]):num(check.totals[[7,15,16].indexOf(j)]))]);
+ $("export").onclick=()=>csv([labels,...staffRows.map((row,i)=>[datesAndTotals[i],...row.slice(1)])]);
+ function generate(){
+ let html="";
+ for(let i=1;i<labels.length;i+=6){
+ const group=r=>[r[0],...r.slice(i,i+6)];
+ html+='<section><h2>Ken Brown Recovery Home · Staff schedule</h2><p>'+first+' — '+dates[13]+' &nbsp; | &nbsp; (+1) ends the following day</p>'+table(group(labels),staffRows.map(row=>group(row).map(esc)))+'</section>'
+ }
+ $("staff").innerHTML=html
+ }
+ $("preview").onclick=()=>{
+ const show=$("staff").hidden;
+
+ $("staff").hidden=!show;$("sheet").hidden=show;
+ $("preview").textContent=show?"Return to editor":"Generate staff schedule"
+ };
+ generate();$("print").onclick=()=>print();
+ }
+ $("sheet").querySelectorAll("input").forEach(el=>{
+ const i=+el.dataset.i,c=+el.dataset.c;
+ el.oninput=()=>{plan[c].shifts[i]=el.value;calc(c);update();dirty=true;notify("Unsaved schedule changes.")}
+ });
+ plan.forEach((_,i)=>calc(i));update()
 }
 function go(k){
  if(!safe()||busy||!guard())return;
