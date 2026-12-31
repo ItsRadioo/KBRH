@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Staff HRIS | KBRH</title><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"></script><script src="firebase-config.js?v=5.40"></script><script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-functions-compat.js"></script>
+<script src="storage-codec.js?v=5.45"></script>
+<script src="storage-client.js?v=5.47"></script><script src="auth.js?v=hris1"></script><link rel="stylesheet" href="hris.css"></head><body>
+<header><a href="index.html">← Dashboard</a> &nbsp; / &nbsp; Ken Brown Recovery Home</header>
+<main><h1>Staff HRIS</h1><p id="message" role="status">Checking account access…</p>
+<fieldset id="panel" hidden>
+<div class="bar"><button id="schedule">Schedule</button><button id="directory">Staff records</button>
+<button id="save">Save changes</button></div>
+<section id="planning">
+<div class="bar"><h2>Two-week schedule</h2><button id="prev" aria-label="Previous period">←</button>
+<label>First day <input type="date" id="start"></label><button id="next" aria-label="Next period">→</button><button id="sync">Update from staff records</button><button id="print">Print</button></div>
+<p>Enter 11-7 for 8 hours or 11-3 for 4. Use 7-3:30 for half hours or 19:00-07:00 for overnight shifts. Leave days off blank.</p>
+<p>Amber marks a shift other than 8 hours. Difference compares scheduled hours with the contract for this period.</p>
+<div class="scroll" id="grid"></div></section>
+<section id="records" hidden><h2>Staff records</h2>
+<p>Weekly hours set the target for new schedules. Saved periods keep their original staff and targets. Inactive staff stay on file.</p>
+<form id="person"><label>Full name<input name="full" required maxlength="80" pattern=".*[^ ].*"></label>
+<label>Position<input name="role" maxlength="80"></label><label>Start date<input name="hire" type="date"></label>
+<label>Hours per week<input name="hours" type="number" min="0" max="168" step="0.01" required></label>
+<label>Status<select name="status"><option>Active</option><option>Inactive</option></select></label>
+<button id="apply">Add employee</button><button type="reset">Cancel</button></form>
+<div class="scroll" id="people"></div></section></fieldset></main>
+<script src="hris.js"></script></body></html>

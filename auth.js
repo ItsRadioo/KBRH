@@ -1,6 +1,6 @@
 const KBRH_PAGE_ALIASES = {"dashboard.html": "index.html", "phase2.html": "roster.html", "roster-archive.html": "roster.html", "meal-print.html": "meal-chores.html", "print.html": "house-chores.html", "bus-passes.html": "bus-pass.html"};
 const KBRH_ADMIN_PAGES = new Set(["audit-log.html","settings.html","staff-accounts.html","system-health.html"]);
-function kbrhPageAllowed(page,profile,user=auth.currentUser){if(page==='resident-birthdays.html')return !profile?.lookupFailed && (kbrhPageAllowed('roster.html',profile,user)||kbrhPageAllowed('phase2.html',profile,user));const equivalents={"index.html":"dashboard.html","dashboard.html":"index.html","bus-pass.html":"bus-passes.html","bus-passes.html":"bus-pass.html"};return isKbrhAdmin(user)||(!KBRH_ADMIN_PAGES.has(page)&&(!Array.isArray(profile?.pageAccess)||profile.pageAccess.includes(page)||profile.pageAccess.includes(equivalents[page])||((page==='tool-signout.html'||page==='bus-passes.html')&&profile.pageAccess.includes('operations.html'))||(profile.pageAccessVersion!==2&&profile.pageAccess.includes(KBRH_PAGE_ALIASES[page]))));}
+function kbrhPageAllowed(page,profile,user=auth.currentUser){if(page==='hris.html')return user?.email==='admin@kbrh.local';if(page==='resident-birthdays.html')return !profile?.lookupFailed && (kbrhPageAllowed('roster.html',profile,user)||kbrhPageAllowed('phase2.html',profile,user));const equivalents={"index.html":"dashboard.html","dashboard.html":"index.html","bus-pass.html":"bus-passes.html","bus-passes.html":"bus-pass.html"};return isKbrhAdmin(user)||(!KBRH_ADMIN_PAGES.has(page)&&(!Array.isArray(profile?.pageAccess)||profile.pageAccess.includes(page)||profile.pageAccess.includes(equivalents[page])||((page==='tool-signout.html'||page==='bus-passes.html')&&profile.pageAccess.includes('operations.html'))||(profile.pageAccessVersion!==2&&profile.pageAccess.includes(KBRH_PAGE_ALIASES[page]))));}
 const KBRH_SESSION_KEY = "kbrh.activeStaffSession";
 const KBRH_PAGE_LIST = ["resident-birthdays.html","index.html", "dashboard.html", "roster.html", "phase2.html", "roster-archive.html", "waitlist.html", "prescreening.html", "pending-admissions.html", "do-not-readmit.html", "operations.html", "house-chores.html", "meal-chores.html", "meal-print.html", "print.html", "electronics-turn-in.html", "digital-logbook.html", "assignment-board.html", "chore-checks.html", "bed-readiness.html", "bus-passes.html", "bus-pass.html", "tool-signout.html", "staff-list.html", "staff-profile.html", "chat.html", "incident-report.html", "verbalwarning.html", "writeups.html", "charts.html", "urine-tests.html", "reports.html", "weekend-menu-builder.html", "audit-log.html", "settings.html", "staff-accounts.html", "system-health.html"];
 let kbrhStaffProfile = null;
@@ -198,6 +198,8 @@ async function requireLogin() {
     }
 
     if (kbrhStaffProfile && kbrhStaffProfile.uid !== user.uid) kbrhStaffProfile = null;
+    document.getElementById("hrisLink")?.remove();
+    if(page==="hris.html") window.clearHR?.();
     applyAdminVisibility(user);
     if(isKbrhAccountManager(user) && !document.querySelector('a[href="staff-accounts.html"]')){const nav=document.querySelector(".app-nav");if(nav){const a=document.createElement("a");a.className="app-nav-link";a.href="staff-accounts.html";a.textContent="Staff Accounts";nav.appendChild(a);}}
     const profile = await loadCurrentStaffProfile();
@@ -234,6 +236,15 @@ async function requireLogin() {
           ? rosterPages[new URLSearchParams(query).get("view")] || target : target;
         if (KBRH_PAGE_LIST.includes(permissionPage) && !kbrhPageAllowed(permissionPage,profile,user)) link.remove();
       });
+      if(user.uid===auth.currentUser?.uid && user.email==="admin@kbrh.local" && !profile?.lookupFailed){
+        if(page==="index.html"){
+          const link=document.createElement("a");
+          Object.assign(link,{id:"hrisLink",href:"hris.html",textContent:"Staff HRIS",className:"button-link"});
+          document.querySelector(".v5-page-hero-copy")?.append(link);
+        }
+        if(page==="hris.html") window.startHR(user);
+      }
+      if(page==="hris.html")return;
       try { initializeKbrhNotifications(user); } catch (e) { console.warn("Notifications unavailable", e); }
       // Noncritical notification/retest setup must not prevent core page data loading.
       try { void Promise.resolve(showTHCRetestLoginReminder(user, profile)).catch(e => console.warn("THC reminder unavailable", e)); }
