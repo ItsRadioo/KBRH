@@ -5,7 +5,8 @@ const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const iso=d=>d.toISOString().slice(0,10),today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(new Date()),add=(s,n)=>iso(new Date(Date.parse(s+"T12:00Z")+n*86400000));
 let first=add(today,-((new Date(today).getUTCDay()+6)%7));
 const menus={home:"Overview",directory:"Employees",candidates:"Recruitment",compensation:"Compensation",schedule:"Scheduling",attendance:"Attendance",leave:"Leave requests",banks:"Leave balances",training:"Training",reviews:"Performance",discipline:"Discipline",tasks:"Onboarding & exits",documents:"Documents",reports:"Reports",history:"Activity"};
-// Field definitions: key, caption, type or options. All fields are mandatory.
+// Field definitions: key, caption, type or options.
+const requiredName=key=>key==="firstName"||key==="lastName";
 const who=["person","Employee","person"],notes=["notes","Notes","textarea"],date=["date","Date","date"],due=["due","Due date","date"],hours=["hours","Hours","number"],type=["type","Leave type",["Vacation","Sick","Personal","Other"]],title=["title","Title"],state=["status","Status",["Open","In progress","Completed"]];
 const names=[["firstName","First name"],["lastName","Last name"],["preferredName","Preferred name"]];
 const named=k=>k==="directory"||k==="candidates";
@@ -94,7 +95,7 @@ function overview(){
  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{go(b.dataset.open);edit(data[page].find(x=>x.id===b.dataset.id))})
 }
 function options(list,val){return list.map(x=>{let [v,l]=Array.isArray(x)?x:[x,x];return '<option value="'+esc(v)+'" '+(v===val?'selected':'')+'>'+esc(l)+'</option>'}).join("")}
-const people=()=>data.directory.map(p=>[p.id,display(p)+" · "+p.role]);
+const people=()=>data.directory.map(p=>[p.id,display(p)+(p.role?" · "+p.role:"")]);
 function balance(p,y,type,rows=data.leave){
  const match=x=>x.person===p&&x.type===type;
  const allocated=sum(data.banks.filter(x=>match(x)&&x.year==y));
@@ -107,7 +108,7 @@ function records(){
  $("view").innerHTML='<div class="row"><h1>'+menus[k]+'</h1>'+btn(k==="directory"?"Add employee":"Add record","add",true)+'</div><div class="tools"><input type="search" id="find" placeholder="Search records" aria-label="Search records">'+btn("Export CSV","export")+btn("Print","print")+'</div><div id="list"></div>';
  function refresh(){
  const q=$("find").value.toLowerCase();
- filtered=data[k].map(x=>({x,row:fields.map(([key])=>key==="person"?name(x.person):key==="firstName"&&!x.firstName&&x.full?x.full+" (legacy)":x[key]??"").concat(k==="banks"?balance(x.person,x.year,x.type).slice(1):[])})).filter(a=>a.row.join(" ").toLowerCase().includes(q));
+ filtered=data[k].map(x=>({x,row:fields.map(([key])=>key==="person"?(x.person?name(x.person):""):key==="firstName"&&!x.firstName&&x.full?x.full+" (legacy)":x[key]??"").concat(k==="banks"?balance(x.person,x.year,x.type).slice(1):[])})).filter(a=>a.row.join(" ").toLowerCase().includes(q));
  $("list").innerHTML=table([...labels,""],filtered.map(({row,x},i)=>[...row.map(esc),(k==="directory"?'<button data-file="'+i+'">File</button> ':"")+'<button data-edit="'+i+'">View / edit</button>']));
  document.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>employeeFile(filtered[b.dataset.file].x));
  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>edit(filtered[b.dataset.edit].x))
@@ -126,22 +127,22 @@ function employeeFile(p){
 }
 function edit(x={}){
  const k=page,d=$("dialog");
- if(schema[k].includes(who)&&!data.directory.length){notify("Add an employee first.");return}
+
  d.innerHTML='<form id="editor"><h2>'+menus[k]+' · '+(x.id?"Edit":"New")+'</h2><div class="form">'+schema[k].map(([key,label,t="text"])=>{
- const value=key==="term"&&x.end?"End date set":x[key]??(t==="year"?today.slice(0,4):""),attr=' name="'+key+'" '+'required ',opts=t==="person"?[["","Choose employee"],...people()]:t;
+ const value=key==="term"&&x.end?"End date set":x[key]??(key==="status"&&k==="directory"?"Active":""),attr=' name="'+key+'" '+(requiredName(key)?'required ':''),opts=t==="person"?[["","Choose employee"],...people()]:Array.isArray(t)&&!Array.isArray(t[0])?[["","—"],...t]:t;
  let input=Array.isArray(opts)?'<select '+attr+'>'+options(opts,value)+'</select>':t==="textarea"?'<textarea rows="3" maxlength="2000" '+attr+'>'+esc(value)+'</textarea>':'<input '+attr+' type="'+(["year","money"].includes(t)?"number":t)+'" '+(t==="year"?'min="1900" max="2200"':t==="money"?'min="0.01" step="0.01"':t==="number"?'step="0.01" min="0" max="'+(k==="directory"?168:k==="attendance"?24:8784)+'"':'maxlength="400"')+' value="'+esc(value)+'">';
  if(t==="url"&&/^https:\/\//i.test(value))input+='<a href="'+esc(value)+'" target="_blank" rel="noopener noreferrer">Open document</a>';
- return '<label class="'+(["textarea","url"].includes(t)?"wide":"")+'">'+label+input+'</label>'
+ return '<label class="'+(["textarea","url"].includes(t)?"wide":"")+'">'+label+(requiredName(key)?' *':'')+input+'</label>'
  }).join("")+'</div><p id="error" class="error" role="alert"></p><footer><button type="button" id="cancel">Cancel</button><button class="primary">Save record</button></footer></form>';
  const form=$("editor");
  if(named(k)){
  const hint=document.createElement("p");
- hint.textContent=(x.full&&!x.firstName?"Existing name: "+x.full+". ":"")+"Enter the first name again if the employee or candidate uses it as their preferred name.";
+ hint.textContent=(x.full&&!x.firstName?"Existing name: "+x.full+". ":"")+"Only first and last names are required. Leave preferred name blank to use the first name.";
  form.querySelector(".form").before(hint)
  }
  if(k==="directory"){
  const term=form.elements.term,end=form.elements.end;
- const toggle=()=>{end.disabled=term.value!=="End date set";end.parentElement.hidden=end.disabled};
+ const toggle=()=>{end.disabled=term.value==="Ongoing";end.parentElement.hidden=end.disabled};
  term.onchange=toggle;toggle()
  }
  d.showModal();$("editor").oninput=()=>dirty=true;
@@ -152,8 +153,8 @@ function edit(x={}){
  for(const [key,,t] of schema[k]){
  if(k==="directory"&&key==="end"&&item.term==="Ongoing"){item.end="";continue}
  const v=e.target.elements[key].value.trim();
- if(!v)return fail("Complete all required fields.");
- item[key]=["number","money"].includes(t)?Number(v):v
+ if(!v&&requiredName(key))return fail("Enter a first and last name.");
+ item[key]=v!==""&&["number","money"].includes(t)?Number(v):v
  }
  if(named(k))item.full=item.firstName+" "+item.lastName;
  function fail(m){$("error").textContent=m}
@@ -161,13 +162,13 @@ function edit(x={}){
  if(item.end&&item.end<(item.date||item.hire))return fail("End date must follow the start date.");
  if(item.link&&!/^https:\/\//i.test(item.link))return fail("Use an HTTPS link.");
  if(k==="training"&&item.due&&item.due<item.date)return fail("Expiry precedes completion.");
- if(k==="compensation"&&others.some(a=>a.date===item.date))return fail("Edit the existing rate for this effective date.");
- if(k==="attendance"&&others.some(a=>a.date===item.date))return fail("Edit the existing attendance entry for this day.");
- if(k==="banks"&&others.some(a=>a.year===item.year&&a.type===item.type))return fail("Edit the existing allocation for this year and leave type.");
+ if(k==="compensation"&&item.person&&item.date&&others.some(a=>a.date===item.date))return fail("Edit the existing rate for this effective date.");
+ if(k==="attendance"&&item.person&&item.date&&others.some(a=>a.date===item.date))return fail("Edit the existing attendance entry for this day.");
+ if(k==="banks"&&item.person&&item.year&&item.type&&others.some(a=>a.year===item.year&&a.type===item.type))return fail("Edit the existing allocation for this year and leave type.");
  if(k==="leave"){
  const y=item.date.slice(0,4);
- if(!item.end.startsWith(y)||!item.hours)return fail("Enter positive hours and split requests at year-end.");
- if(item.status==="Approved"){
+ if(y&&item.end&&!item.end.startsWith(y))return fail("Split requests at year-end.");
+ if(item.status==="Approved"&&item.person&&item.date&&item.end&&item.type&&item.hours){
  if(others.some(a=>a.status==="Approved"&&a.date<=item.end&&a.end>=item.date)&&!confirm("Approved leave already overlaps these dates. Continue?"))return;
  if(balance(item.person,y,item.type,[...others,item])[2]<0&&!confirm("This exceeds the recorded allocation. Approve anyway?"))return
  }}
@@ -201,7 +202,7 @@ function duration(value){
  const delta=(m[3]-m[1])*60+(+m[4]||0)-(+m[2]||0);
  return (delta+cycle)%cycle||NaN;
 }
-function fresh(){return active().map(p=>({id:p.id,full:display(p),target:p.hours*2,shifts:Array(14).fill("")}))}
+function fresh(){return active().map(p=>({id:p.id,full:display(p),target:p.hours===""||p.hours==null?null:p.hours*2,shifts:Array(14).fill("")}))}
 async function schedule(day){
  if(!day||!guard())return;
  const token=epoch;dirty=false;busy=true;$("view").textContent="Loading schedule…";
@@ -239,8 +240,8 @@ function drawSchedule(){
  const cells=$("sheet").querySelector("tbody").rows;
  function calc(c){
  const p=plan[c],mins=p.shifts.map(duration),total=a=>a.reduce((a,b)=>a+b,0)/60;
- [total(mins.slice(0,7)),total(mins.slice(7)),total(mins),mins.filter(Boolean).length,p.target,total(mins)-p.target].forEach((v,i)=>{
- const tr=cells[[7,15,16,17,18,19][i]];tr.className="sum";tr.cells[c+1].textContent=Number.isFinite(v)?num(v):"Check"
+ [total(mins.slice(0,7)),total(mins.slice(7)),total(mins),mins.filter(Boolean).length,p.target,p.target==null?null:total(mins)-p.target].forEach((v,i)=>{
+ const tr=cells[[7,15,16,17,18,19][i]];tr.className="sum";tr.cells[c+1].textContent=v==null?"—":Number.isFinite(v)?num(v):"Check"
  })
  }
  $("sheet").querySelectorAll("input").forEach(el=>{
