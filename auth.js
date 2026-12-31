@@ -239,7 +239,7 @@ async function requireLogin() {
       if(user.uid===auth.currentUser?.uid && user.email==="admin@kbrh.local" && !profile?.lookupFailed){
         if(page==="index.html"){
           const link=document.createElement("a");
-          Object.assign(link,{id:"hrisLink",href:"hris.html",textContent:"Staff HRIS",className:"button-link"});
+          Object.assign(link,{id:"hrisLink",href:"hris/index.html",textContent:"Staff HRIS",className:"button-link"});
           document.querySelector(".v5-page-hero-copy")?.append(link);
         }
         if(page==="hris.html") window.startHR(user);
