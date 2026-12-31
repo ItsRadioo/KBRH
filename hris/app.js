@@ -116,9 +116,9 @@ function certificationPage(){
  const rows=certRows().sort((a,b)=>(a.days??-Infinity)-(b.days??-Infinity));
  const alerts=certs.alerts(rows),missing=rows.filter(r=>r.days===null).length;
  $("view").innerHTML='<div class="row"><h1>First Aid &amp; CPR</h1>'+btn("Add certificate","newCert",true)+'</div>'+
- stats([["Expired certificates",alerts.filter(r=>r.days<0).length],["Due within 60 days",alerts.filter(r=>r.days>=0).length],["Missing or undated skills",missing]])+
- '<p>One row per skill. A combined certificate covers both skills and generates one reminder. Renewals preserve previous records in Training.</p>'+
- '<div class="tools"><input id="certFind" type="search" placeholder="Search staff" aria-label="Search staff"><select id="certFilter" aria-label="Certificate status"><option>All</option><option>Due or expired</option><option>Missing or undated</option><option>Current</option></select>'+btn("Calendar reminders","calendar")+btn("Export CSV","certCsv")+btn("Training history","allTraining")+'</div>'+
+ stats([["Expired certificates",alerts.filter(r=>r.days<0).length],["Due within 60 days",alerts.filter(r=>r.days>=0).length],["Missing or undated",missing]])+
+ '<p>Each employee has one combined First Aid and CPR renewal date. If dates differ, the earlier expiry is shown. Renewals preserve previous records in Training.</p>'+
+ '<div class="tools"><input id="certFind" type="search" placeholder="Search staff" aria-label="Search staff"><select id="certFilter" aria-label="Certificate status"><option>All</option><option>Due or expired</option><option>Missing or undated</option><option>Current</option><option>Review dates</option></select>'+btn("Calendar reminders","calendar")+btn("Export CSV","certCsv")+btn("Training history","allTraining")+'</div>'+
  '<p>Import the calendar file for reminders 60, 30 and 7 days before expiry and on the expiry date. Only upcoming dates are included. Events omit employee names. Replace old reminders after a renewal.</p><div id="certTable"></div>';
  const open=(item)=>edit(item,"training");
  $("newCert").onclick=()=>open({cert:certs.types[2],title:certs.types[2]});
@@ -126,17 +126,17 @@ function certificationPage(){
  $("calendar").onclick=()=>certCalendar(rows);
  function refresh(){
  const filter=$("certFilter").selectedIndex,q=$("certFind").value.toLowerCase();
- const subset=rows.filter(r=>[true,r.warning,r.days===null,r.state==="Current"][filter]&&[r.p.full,r.p.preferredName,r.type].join(" ").toLowerCase().includes(q));
- const labels=["Employee","Skill","Certificate","Expiry","Status"];
- const lines=subset.map(r=>[r.p.full,r.type,r.record?.title||"—",r.record?.due||"—",r.state]);
+ const subset=rows.filter(r=>[true,r.warning,r.days===null,r.state==="Current",r.conflict][filter]&&[r.p.full,r.p.preferredName,r.type].join(" ").toLowerCase().includes(q));
+ const labels=["Employee","Completed","Provider","Expiry","Status"];
+ const lines=subset.map(r=>[r.p.full,r.record?.date||"—",r.record?.provider||"—",r.record?.due||"—",r.state]);
  $("certTable").innerHTML=table([...labels,""],lines.map((line,i)=>{
  const r=subset[i],actions=r.record?'<button data-editcert="'+i+'">Edit</button> <button data-renew="'+i+'">Renew</button>':'<button data-renew="'+i+'">Add</button>';
- return [...line.slice(0,4).map(esc),'<span class="'+(r.days!==null&&r.days<=7?"bad":r.warning?"warn":"pill")+'">'+esc(r.state)+'</span>',actions]
+ return [...line.slice(0,4).map(esc),'<span class="'+(r.days!==null&&r.days<=7?"bad":r.warning||r.conflict?"warn":"pill")+'">'+esc(r.state)+'</span>',actions]
  }));
  document.querySelectorAll("[data-editcert]").forEach(b=>b.onclick=()=>open(subset[b.dataset.editcert].record));
  document.querySelectorAll("[data-renew]").forEach(b=>b.onclick=()=>{
- const r=subset[b.dataset.renew],x=r.record,cert=x?certs.category(x):r.type;
- open({person:r.p.id,cert,title:x?.title||cert,provider:x?.provider||""})
+ const r=subset[b.dataset.renew],x=r.record,cert=certs.types[2];
+ open({person:r.p.id,cert,title:x&&certs.category(x)===cert?x.title||cert:cert,provider:x?.provider||""})
  });
  $("certCsv").onclick=()=>csv([labels,...lines])
  }
@@ -216,6 +216,7 @@ function edit(x={},k=page){
  }).join("")+'</div><p id="error" class="error" role="alert"></p><footer><button type="button" id="cancel">Cancel</button><button class="primary">Save record</button></footer></form>';
  const form=$("editor");
  if(k==="training"){
+ if(page==="certs"&&!x.id)form.elements.cert.parentElement.hidden=true;
  const field=form.elements.cert,caption=form.elements.title;
  field.onchange=()=>{if(!caption.value||certs.types.includes(caption.value))caption.value=field.value==="Other"?"":field.value}
  }

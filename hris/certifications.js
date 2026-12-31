@@ -8,13 +8,17 @@ window.KBRHCerts=(()=>{
   return aid&&cpr?types[2]:aid?types[0]:cpr?types[1]:""
  }
  function list(staff,training,now=date()){
-  return staff.filter(p=>p.status!=="Inactive").flatMap(p=>types.slice(0,2).map(type=>{
+  return staff.filter(p=>p.status!=="Inactive").map(p=>{
+   const latest=types.slice(0,2).map(type=>{
    const records=training.filter(x=>x.person===p.id&&[type,types[2]].includes(category(x))&&(!x.date||x.date<=now));
-   const record=records.sort((a,b)=>(b.due||"").localeCompare(a.due||"")||(b.date||"").localeCompare(a.date||""))[0];
+   return records.sort((a,b)=>(b.due||"").localeCompare(a.due||"")||(b.date||"").localeCompare(a.date||""))[0];
+   }).filter(Boolean);
+   const conflict=latest.length===2&&latest[0].due!==latest[1].due;
+   const record=latest.sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999"))[0];
    const days=record?.due?(Date.parse(record.due)-Date.parse(now))/86400000:null;
    const state=!record?"Missing":days===null?"Expiry unknown":days<0?"Expired":days===0?"Due today":days<=60?"Due in "+days+(days===1?" day":" days"):"Current";
-   return {p,type,record,days,state,warning:days!==null&&days<=60}
-  }))
+   return {p,type:types[2],record,days,state:conflict?state+" · Review dates":state,conflict,warning:days!==null&&days<=60}
+  })
  }
  function alerts(rows){return [...new Map(rows.filter(r=>r.warning).map(r=>[r.record.id,r])).values()]}
  return {types,date,category,list,alerts}
