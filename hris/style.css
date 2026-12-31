@@ -13,7 +13,6 @@ dialog article{overflow-wrap:anywhere}.shift td:first-child{min-width:134px}.shi
 #staff th,#staff td{position:static;text-align:center;background:white;border:1px solid #222;padding:4px;font:inherit;white-space:normal}
 #staff td:first-child{text-align:left}
 #staff td:nth-child(2){white-space:nowrap}
-#staff tbody tr:last-child td{font-weight:bold}
 #staff .segment{display:block}
 #staff .segment span{white-space:nowrap}
 #staff .splitShift,.shift small{white-space:nowrap}

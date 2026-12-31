@@ -426,7 +426,6 @@ function drawSchedule(){
  return check.days[i].length?staffTime(check.days[i],plan[c].id):entry.toUpperCase()
  })]
  });
- rows.push(["","Hours",...checks.map(c=>num(c.totals[w]))]);
  return rows
  });
  $("export").onclick=()=>csv([[title],header,...weeks[0],[],header,...weeks[1],[],[notice]]);
