@@ -26,6 +26,23 @@ const schema={
 };
 const keys=Object.keys(schema),data={},revs={},num=x=>+Number(x).toFixed(2),name=id=>data.directory.find(p=>p.id===id)?.full||"Unknown employee";
 let page="home",uid="",epoch=0,busy=false,dirty=false,plan=[],version=0,filtered=[],audit=[];
+// Template column order. Keep name labels out of the public source.
+// Numeric keys are for matching only, not employee identifiers.
+const templateOrder=new Map([[3076076,0],[3023030675,1],[2998658,2],[101932895,3],[100891058,4],[3181261,5],[106557964,6],[2286824138,7],[3089501,8],[34370860,9],[3433544,10],[94623726,11],[3492967,12],[3478738959,13]]);
+function staffOrder(rows){
+ const ranks=new Map(data.directory.map(p=>[p.id,rank(p)]));
+ function rank(p){
+  for(const label of [p.preferredName,p.firstName,p.full?.trim().split(/\s+/)[0]]){
+   if(!label)continue;
+   let key=0;
+   for(const c of label.trim().toLowerCase())key=(31*key+c.codePointAt(0))>>>0;
+   if(templateOrder.has(key))return templateOrder.get(key)
+  }
+  return templateOrder.size
+ }
+ const position=p=>p.shifts?(ranks.get(p.id)??rank(p)):rank(p);
+ return [...rows].sort((a,b)=>position(a)-position(b))
+}
 const active=()=>data.directory.filter(p=>p.status==="Active");
 function safe(){return uid&&auth.currentUser?.uid===uid&&auth.currentUser.email===admin}
 function guard(){return !dirty||confirm("Discard unsaved changes?")}
@@ -48,7 +65,7 @@ async function fetchAll(user){
  const ids=[...keys,"history"],snaps=await Promise.all(ids.map(k=>ref(k).get({source:"server"})));
  if(token!==epoch)return;
  uid=user.uid;if(!safe())return;
- keys.forEach((k,i)=>data[k]=read(k,snaps[i]));audit=read("history",snaps.at(-1));
+ keys.forEach((k,i)=>data[k]=read(k,snaps[i]));data.directory=staffOrder(data.directory);audit=read("history",snaps.at(-1));
  $("gate").hidden=true;$("app").hidden=false;go("home")
  }catch{if(token===epoch)$("notice").textContent="Access unavailable. Check your CMS account and connection, then reload."}
 }
@@ -77,7 +94,7 @@ async function write(k,items,action,record){
  });
  if(token!==epoch||!safe())return;
  audit=updated;dirty=false;$("dialog").close();
- if(k===first){version++;plan=items;drawSchedule()}else{data[k]=items;revs[k]++;records()}
+ if(k===first){version++;plan=items;drawSchedule()}else{data[k]=k==="directory"?staffOrder(items):items;revs[k]++;records()}
  notify("Saved successfully.")
  }catch(err){if(token===epoch){const message=err.message==="conflict"?"Another session changed this record. Reload before trying again.":"Save failed. Check your connection and record size.";
  if($("dialog").open)$("error").textContent=message;else notify(message)}}
@@ -281,6 +298,7 @@ function scheduleName(row){
  return person?.preferredName?.trim()||person?.firstName?.trim()||(person?.full||row.full||"").trim().split(/\s+/)[0]||"Staff"
 }
 function drawSchedule(){
+ plan=staffOrder(plan);
  const dates=Array.from({length:14},(_,i)=>add(first,i)),fmt=d=>new Date(d+"T12:00Z").toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
  $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank or enter OFF, VAC or STAT. These codes add no scheduled hours. Check the AM/PM preview under shorthand entries. (+1) ends the next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
  $("prev").onclick=()=>schedule(add(first,-14));$("next").onclick=()=>schedule(add(first,14));$("first").onchange=e=>{let d=e.target.value;e.target.value=first;schedule(d)};
