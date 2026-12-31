@@ -249,7 +249,7 @@ function clockLabel(minutes){
 }
 function shiftText(parts){
  if(!parts)return "Check entry";
- return parts.map(s=>s.hours?s.hours+"h":clockLabel(s.start)+" – "+clockLabel(s.end)+(s.end>=1440?" (+1)":"")).join("\n")||"OFF"
+ return parts.map(s=>s.hours?s.hours+"h":clockLabel(s.start)+" – "+clockLabel(s.end)+(s.end>=1440?" (+1)":"")).join(" / ")||"OFF"
 }
 function staffTime(parts,personId){
  const show=data.directory.find(p=>p.id===personId)?.scheduleFormat==="ampm";
@@ -259,7 +259,7 @@ function staffTime(parts,personId){
  return time+(show||part.explicit?period.toLowerCase():"")
  };
  return part.hours?part.hours+"h":label(part.start)+"~"+label(part.end)+(part.marker||"")
- }).join("\n")
+ }).join(" / ")
 }
 let neighbours=[];
 function inspectPerson(p){
@@ -437,7 +437,8 @@ function drawSchedule(){
  const cell=v=>{
  const text=String(v);
  if(!text.includes("~"))return esc(text);
- return text.split("\n").map(line=>'<span class="segment">'+esc(line).replace("~","~<wbr>")+'</span>').join("")
+ if(text.includes(" / "))return '<span class="splitShift"><span style="--chars:'+text.length+'">'+esc(text)+'</span></span>';
+ return '<span class="segment">'+esc(text).replace("~","~<wbr>")+'</span>'
  };
  const render=rows=>'<table><thead><tr>'+group(header).map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+group(row).map(v=>'<td>'+cell(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
  pages.push('<section><h2>'+title+'</h2>'+weeks.map(render).join("")+'<p>'+notice+'</p></section>')

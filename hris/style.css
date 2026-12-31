@@ -16,7 +16,12 @@ dialog article{overflow-wrap:anywhere}.shift td:first-child{min-width:134px}.shi
 #staff tbody tr:last-child td{font-weight:bold}
 #staff .segment{display:block}
 #staff .segment span{white-space:nowrap}
-#staff .segment+.segment{margin-top:2px}
+#staff .splitShift,.shift small{white-space:nowrap}
+.shift small{width:max-content;min-width:100%}
+@media print{
+ #staff .splitShift{display:block;container-type:inline-size}
+ #staff .splitShift span{font-size:min(8pt,calc(165cqw / var(--chars)))}
+}
 #staff sup{font-size:.7em;vertical-align:top}
 @media print{
  @page{size:letter landscape;margin:8mm}
