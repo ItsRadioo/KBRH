@@ -199,6 +199,7 @@ async function requireLogin() {
 
     if (kbrhStaffProfile && kbrhStaffProfile.uid !== user.uid) kbrhStaffProfile = null;
     document.getElementById("hrisLink")?.remove();
+    document.getElementById("certAlert")?.remove();
     if(page==="hris.html") window.clearHR?.();
     applyAdminVisibility(user);
     if(isKbrhAccountManager(user) && !document.querySelector('a[href="staff-accounts.html"]')){const nav=document.querySelector(".app-nav");if(nav){const a=document.createElement("a");a.className="app-nav-link";a.href="staff-accounts.html";a.textContent="Staff Accounts";nav.appendChild(a);}}
@@ -241,6 +242,15 @@ async function requireLogin() {
           const link=document.createElement("a");
           Object.assign(link,{id:"hrisLink",href:"hris/index.html",textContent:"Staff HRIS",className:"button-link"});
           document.querySelector(".v5-page-hero-copy")?.append(link);
+          if(window.KBRHCerts) Promise.all(["directory","training"].map(key=>db.collection("kbrhHRIS").doc(key).get({source:"server"}))).then(([directory,training])=>{
+            if(!link.isConnected||auth.currentUser?.uid!==user.uid||auth.currentUser.email!=="admin@kbrh.local")return;
+            const due=KBRHCerts.alerts(KBRHCerts.list(directory.data()?.staff||[],training.data()?.items||[]));
+            if(due.length){
+              const badge=document.createElement("a");
+              Object.assign(badge,{href:"hris/index.html#certs",textContent:"First Aid & CPR · "+due.length+" due or expired",className:"button-link",id:"certAlert"});
+              link.after(badge)
+            }
+          }).catch(()=>{link.title="Certificate status unavailable. Open HRIS to check."});
         }
         if(page==="hris.html") window.startHR(user);
       }

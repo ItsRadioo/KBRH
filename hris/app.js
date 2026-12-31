@@ -5,7 +5,7 @@ const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const iso=d=>d.toISOString().slice(0,10),today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(new Date()),add=(s,n)=>iso(new Date(Date.parse(s+"T12:00Z")+n*86400000));
 function offset(day,anchor){return ((Date.parse(day)-Date.parse(anchor))/86400000%14+14)%14}
 let first=add(today,-offset(today,"2026-12-27"));
-const menus={home:"Overview",directory:"Employees",candidates:"Recruitment",compensation:"Compensation",schedule:"Scheduling",attendance:"Attendance",leave:"Leave requests",banks:"Leave balances",training:"Training",reviews:"Performance",discipline:"Discipline",tasks:"Onboarding & exits",documents:"Documents",reports:"Reports",history:"Activity"};
+const menus={home:"Overview",directory:"Employees",candidates:"Recruitment",compensation:"Compensation",schedule:"Scheduling",attendance:"Attendance",leave:"Leave requests",banks:"Leave balances",certs:"First Aid & CPR",training:"Training",reviews:"Performance",discipline:"Discipline",tasks:"Onboarding & exits",documents:"Documents",reports:"Reports",history:"Activity"};
 // Field definitions: key, caption, type or options.
 const requiredName=key=>key==="firstName"||key==="lastName";
 const who=["person","Employee","person"],notes=["notes","Notes","textarea"],date=["date","Date","date"],due=["due","Due date","date"],hours=["hours","Hours","number"],type=["type","Leave type",["Vacation","Sick","Personal","Other"]],title=["title","Title"],state=["status","Status",["Open","In progress","Completed"]];
@@ -19,7 +19,7 @@ const schema={
  attendance:[who,date,["type","Attendance",["Present","Late","Absent","Left early","Excused"]],["hours","Actual hours","number"],notes],
  leave:[who,["date","First day","date"],["end","Last day","date"],type,hours,["status","Decision",["Pending","Approved","Declined","Cancelled"]],notes],
  banks:[who,["year","Year","year"],type,["hours","Available allocation incl. carryover","number"],notes],
- training:[who,title,["date","Completed","date"],["due","Expiry","date"],["provider","Provider","text"],notes],
+ training:[who,["cert","Certification",["First Aid","CPR","First Aid + CPR","Other"]],title,["date","Completed","date"],["due","Expiry","date"],["provider","Provider","text"],notes],
  reviews:[who,title,due,state,["goals","Goals and follow-up","textarea"],notes],
  discipline:[who,date,["type","Action",["Coaching","Verbal warning","Written warning","Suspension","Other"]],state,["due","Follow-up","date"],["summary","Record of discussion","textarea"],notes],
  tasks:[who,["type","Process",["Onboarding","Offboarding","Other"]],title,due,state,["assigned","Assigned to","text"],notes],
@@ -67,7 +67,7 @@ async function fetchAll(user){
  if(token!==epoch)return;
  uid=user.uid;if(!safe())return;
  keys.forEach((k,i)=>data[k]=read(k,snaps[i]));data.directory=staffOrder(data.directory);audit=read("history",snaps.at(-1));
- $("gate").hidden=true;$("app").hidden=false;go("home")
+ $("gate").hidden=true;$("app").hidden=false;go(location.hash==="#certs"?"certs":"home")
  }catch{if(token===epoch)$("notice").textContent="Access unavailable. Check your CMS account and connection, then reload."}
 }
 $("login").onsubmit=async e=>{
@@ -95,7 +95,7 @@ async function write(k,items,action,record){
  });
  if(token!==epoch||!safe())return;
  audit=updated;dirty=false;$("dialog").close();
- if(k===first){version++;plan=items;drawSchedule()}else{data[k]=k==="directory"?staffOrder(items):items;revs[k]++;records()}
+ if(k===first){version++;plan=items;drawSchedule()}else{data[k]=k==="directory"?staffOrder(items):items;revs[k]++;certBadge();if(page==="certs")certificationPage();else records()}
  notify("Saved successfully.")
  }catch(err){if(token===epoch){const message=err.message==="conflict"?"Another session changed this record. Reload before trying again.":"Save failed. Check your connection and record size.";
  if($("dialog").open)$("error").textContent=message;else notify(message)}}
@@ -105,10 +105,71 @@ const btn=(label,id,primary=false)=>'<button id="'+id+'" class="'+(primary?'prim
 function table(labels,rows){return '<div class="box"><table><thead><tr>'+labels.map(x=>'<th>'+esc(x)+'</th>').join("")+'</tr></thead><tbody class="recordRows">'+(rows.map(row=>'<tr>'+row.map(x=>'<td>'+x+'</td>').join("")+'</tr>').join("")||'<tr><td colspan="'+labels.length+'">No matching records.</td></tr>')+'</tbody></table></div>'}
 const stats=items=>'<div class="stats">'+items.map(([label,value])=>'<article>'+esc(label)+'<b>'+esc(value)+'</b></article>').join("")+'</div>';
 const sum=(rows,k="hours")=>num(rows.reduce((s,x)=>s+Number(x[k]||0),0));
+const certs=window.KBRHCerts;
+function certRows(){return certs.list(data.directory,data.training)}
+function certBadge(){
+ const link=document.querySelector('[data-page="certs"]');
+ const count=certs.alerts(certRows()).length;
+ if(link)link.textContent=menus.certs+(count?" ("+count+")":"")
+}
+function certificationPage(){
+ const rows=certRows().sort((a,b)=>(a.days??-Infinity)-(b.days??-Infinity));
+ const alerts=certs.alerts(rows),missing=rows.filter(r=>r.days===null).length;
+ $("view").innerHTML='<div class="row"><h1>First Aid &amp; CPR</h1>'+btn("Add certificate","newCert",true)+'</div>'+
+ stats([["Expired certificates",alerts.filter(r=>r.days<0).length],["Due within 60 days",alerts.filter(r=>r.days>=0).length],["Missing or undated skills",missing]])+
+ '<p>One row per skill. A combined certificate covers both skills and generates one reminder. Renewals preserve previous records in Training.</p>'+
+ '<div class="tools"><input id="certFind" type="search" placeholder="Search staff" aria-label="Search staff"><select id="certFilter" aria-label="Certificate status"><option>All</option><option>Due or expired</option><option>Missing or undated</option><option>Current</option></select>'+btn("Calendar reminders","calendar")+btn("Export CSV","certCsv")+btn("Training history","allTraining")+'</div>'+
+ '<p>Import the calendar file for reminders 60, 30 and 7 days before expiry and on the expiry date. Only upcoming dates are included. Events omit employee names. Replace old reminders after a renewal.</p><div id="certTable"></div>';
+ const open=(item)=>edit(item,"training");
+ $("newCert").onclick=()=>open({cert:certs.types[2],title:certs.types[2]});
+ $("allTraining").onclick=()=>go("training");
+ $("calendar").onclick=()=>certCalendar(rows);
+ function refresh(){
+ const filter=$("certFilter").selectedIndex,q=$("certFind").value.toLowerCase();
+ const subset=rows.filter(r=>[true,r.warning,r.days===null,r.state==="Current"][filter]&&[r.p.full,r.p.preferredName,r.type].join(" ").toLowerCase().includes(q));
+ const labels=["Employee","Skill","Certificate","Expiry","Status"];
+ const lines=subset.map(r=>[r.p.full,r.type,r.record?.title||"—",r.record?.due||"—",r.state]);
+ $("certTable").innerHTML=table([...labels,""],lines.map((line,i)=>{
+ const r=subset[i],actions=r.record?'<button data-editcert="'+i+'">Edit</button> <button data-renew="'+i+'">Renew</button>':'<button data-renew="'+i+'">Add</button>';
+ return [...line.slice(0,4).map(esc),'<span class="'+(r.days!==null&&r.days<=7?"bad":r.warning?"warn":"pill")+'">'+esc(r.state)+'</span>',actions]
+ }));
+ document.querySelectorAll("[data-editcert]").forEach(b=>b.onclick=()=>open(subset[b.dataset.editcert].record));
+ document.querySelectorAll("[data-renew]").forEach(b=>b.onclick=()=>{
+ const r=subset[b.dataset.renew],x=r.record,cert=x?certs.category(x):r.type;
+ open({person:r.p.id,cert,title:x?.title||cert,provider:x?.provider||""})
+ });
+ $("certCsv").onclick=()=>csv([labels,...lines])
+ }
+ $("certFilter").onchange=$("certFind").oninput=refresh;refresh()
+}
+function certCalendar(rows){
+ const now=certs.date(),dates=new Set();
+ for(const {record} of rows){
+ if(!record?.due)continue;
+ for(const n of [60,30,7,0]){
+ const dt=add(record.due,-n);
+ if(dt>=now)dates.add(dt)
+ }}
+ if(!dates.size)return notify("No upcoming reminder dates. Add a certificate expiry first.");
+ const lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//KBRH//Certifications//EN"];
+ const stamp=new Date().toISOString().replace(/[-:]|\.\d{3}/g,"");
+ for(const d of [...dates].sort()){
+ const day=d.replaceAll("-","");
+ lines.push("BEGIN:VEVENT","UID:cert-review-"+day+"@kbrh.local","DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+day,"DTEND;VALUE=DATE:"+add(d,1).replaceAll("-",""),"SUMMARY:KBRH - Review First Aid and CPR renewals","CLASS:PRIVATE","TRANSP:TRANSPARENT","BEGIN:VALARM","ACTION:DISPLAY","TRIGGER:PT9H","DESCRIPTION:Check KBRH certification tracker","END:VALARM","END:VEVENT")
+ }
+ lines.push("END:VCALENDAR","");
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/calendar"}));a.download="KBRH-certification-reminders.ics";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+}
+
 function overview(){
- const upcoming=["candidates","tasks","reviews","training","documents","discipline"].flatMap(k=>data[k].filter(x=>x.due&&!["Completed","Hired","Withdrawn","Closed"].includes(x.status)&&x.due<=add(today,30)).map(x=>[x.due,x.full||name(x.person),menus[k],x.title||x.type||x.role,x.due<today?"Past due":"Due soon",k,x.id])).sort((a,b)=>a[0].localeCompare(b[0]));
+ const upcoming=["candidates","tasks","reviews","training","documents","discipline"].flatMap(k=>data[k].filter(x=>x.due&&(k!=="training"||!certs.types.includes(certs.category(x)))&&!["Completed","Hired","Withdrawn","Closed"].includes(x.status)&&x.due<=add(today,30)).map(x=>[x.due,x.full||name(x.person),menus[k],x.title||x.type||x.role,x.due<today?"Past due":"Due soon",k,x.id])).sort((a,b)=>a[0].localeCompare(b[0]));
  const pending=data.leave.filter(x=>x.status==="Pending");
  $("view").innerHTML='<div class="row"><h1>Workforce overview</h1>'+btn("Open schedule","open",true)+'</div>'+stats([["Active staff",active().length],["Weekly contract hours",sum(active())],["Pending requests",pending.length],["Due or overdue",upcoming.length]])+'<h2>Due within 30 days and overdue</h2>'+table(["Date","Employee","Area","Item","Status",""],upcoming.map(a=>[...a.slice(0,5).map(esc),'<button data-open="'+a[5]+'" data-id="'+esc(a[6])+'">View</button>']))+'<h2>Leave awaiting a decision</h2>'+table(["Employee","Type","Start","End","Hours",""],pending.map(x=>[...[name(x.person),x.type,x.date,x.end,x.hours].map(esc),'<button data-open="leave" data-id="'+esc(x.id)+'">Review</button>']));
+ const due=certs.alerts(certRows()),expired=due.filter(r=>r.days<0).length;
+ if(due.length){
+ $("view").querySelector(".stats").insertAdjacentHTML("afterend",'<article class="warn"><h2>First Aid &amp; CPR renewals</h2><p>'+expired+' expired · '+(due.length-expired)+' due within 60 days</p>'+btn("Review certificates","reviewCert",true)+'</article>');
+ $("reviewCert").onclick=()=>go("certs")
+ }
  $("open").onclick=()=>go("schedule");
  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{go(b.dataset.open);edit(data[page].find(x=>x.id===b.dataset.id))})
 }
@@ -144,16 +205,20 @@ function employeeFile(p){
  d.innerHTML='<div class="row"><h2>'+esc(p.full)+'</h2>'+btn("Close","closeFile")+'</div><article>'+schema.directory.filter(([key])=>p[key]!==""&&p[key]!=null).map(([key,label])=>'<div><b>'+esc(label)+'</b> '+esc(p[key])+'</div>').join("")+'</article>'+sections;
  d.oncancel=null;$("closeFile").onclick=()=>d.close();d.showModal();d.scrollTop=0
 }
-function edit(x={}){
- const k=page,d=$("dialog");
+function edit(x={},k=page){
+ const d=$("dialog");
 
  d.innerHTML='<form id="editor"><h2>'+menus[k]+' · '+(x.id?"Edit":"New")+'</h2><div class="form">'+schema[k].map(([key,label,t="text"])=>{
- const value=key==="term"&&x.end?"End date set":x[key]??(key==="status"&&k==="directory"?"Active":""),attr=' name="'+key+'" '+(requiredName(key)?'required ':''),opts=t==="person"?[["","Choose employee"],...people()]:Array.isArray(t)&&!Array.isArray(t[0])?[["","—"],...t]:t;
+ const value=key==="cert"?certs.category(x):key==="term"&&x.end?"End date set":x[key]??(key==="status"&&k==="directory"?"Active":""),attr=' name="'+key+'" '+(requiredName(key)?'required ':''),opts=t==="person"?[["","Choose employee"],...people()]:Array.isArray(t)&&!Array.isArray(t[0])?[["","—"],...t]:t;
  let input=Array.isArray(opts)?'<select '+attr+'>'+options(opts,value)+'</select>':t==="textarea"?'<textarea rows="3" maxlength="2000" '+attr+'>'+esc(value)+'</textarea>':'<input '+attr+' type="'+(["year","money"].includes(t)?"number":t)+'" '+(t==="year"?'min="1900" max="2200"':t==="money"?'min="0.01" step="0.01"':t==="number"?'step="0.01" min="0" max="'+(k==="directory"?168:k==="attendance"?24:8784)+'"':'maxlength="400"')+' value="'+esc(value)+'">';
  if(t==="url"&&/^https:\/\//i.test(value))input+='<a href="'+esc(value)+'" target="_blank" rel="noopener noreferrer">Open document</a>';
  return '<label class="'+(["textarea","url"].includes(t)?"wide":"")+'">'+label+(requiredName(key)?' *':'')+input+'</label>'
  }).join("")+'</div><p id="error" class="error" role="alert"></p><footer><button type="button" id="cancel">Cancel</button><button class="primary">Save record</button></footer></form>';
  const form=$("editor");
+ if(k==="training"){
+ const field=form.elements.cert,caption=form.elements.title;
+ field.onchange=()=>{if(!caption.value||certs.types.includes(caption.value))caption.value=field.value==="Other"?"":field.value}
+ }
  if(named(k)){
  const hint=document.createElement("p");
  hint.textContent=(x.full&&!x.firstName?"Existing name: "+x.full+". ":"")+"Only first and last names are required. Leave preferred name blank to use the first name.";
@@ -463,7 +528,9 @@ function go(k){
  dirty=false;page=k;notify("");
  $("nav").innerHTML=Object.entries(menus).map(([id,title])=>'<button data-page="'+id+'" class="'+(id===k?"on":"")+'">'+title+'</button>').join("");
  $("nav").querySelectorAll("button").forEach(b=>b.onclick=()=>go(b.dataset.page));
+ certBadge();
  if(k==="home")overview();
+ else if(k==="certs")certificationPage();
  else if(k==="schedule")schedule(first);
  else if(k==="reports")reports();
  else if(k==="history")$("view").innerHTML='<h1>Recent activity</h1><p>Latest 500 saved changes by the HR administrator. Times shown in Toronto.</p>'+table(["Time","Area","Action","Record"],audit.map(a=>[new Date(a.time).toLocaleString("en-CA",{timeZone:"America/Toronto"}),a.area,a.action,data.directory.find(p=>p.id===a.record)?.full||a.record].map(esc)));
