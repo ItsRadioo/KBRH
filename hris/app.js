@@ -103,7 +103,8 @@ function balance(p,y,type,rows=data.leave){
  return [allocated,used,num(allocated-used)]
 }
 function records(){
- const k=page,fields=schema[k].filter(f=>!["textarea","url"].includes(f[2])).slice(0,named(k)?7:k==="leave"?6:5);
+ const k=page,fields=schema[k].filter(f=>!["textarea","url"].includes(f[2])).slice(0,named(k)?7:k==="leave"?6:5)
+  .filter(([key])=>k!=="directory"||key!=="hours");
  const labels=fields.map(f=>f[1]);if(k==="banks")labels.push("Approved","Remaining");
  $("view").innerHTML='<div class="row"><h1>'+menus[k]+'</h1>'+btn(k==="directory"?"Add employee":"Add record","add",true)+'</div><div class="tools"><input type="search" id="find" placeholder="Search records" aria-label="Search records">'+btn("Export CSV","export")+btn("Print","print")+'</div><div id="list"></div>';
  function refresh(){
@@ -275,6 +276,10 @@ async function schedule(day){
  }catch{if(token===epoch)$("view").textContent="Schedule unavailable. Check your connection and reopen Scheduling."}
  finally{if(token===epoch)busy=false}
 }
+function scheduleName(row){
+ const person=data.directory.find(p=>p.id===row.id);
+ return person?.preferredName?.trim()||person?.firstName?.trim()||(person?.full||row.full||"").trim().split(/\s+/)[0]||"Staff"
+}
 function drawSchedule(){
  const dates=Array.from({length:14},(_,i)=>add(first,i)),fmt=d=>new Date(d+"T12:00Z").toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
  $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank. Check the AM/PM preview under shorthand entries. (+1) ends the next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
@@ -293,10 +298,10 @@ function drawSchedule(){
  write(first,plan,version?"Updated":"Created",first)
  };
  if(!plan.length){$("sheet").textContent="Add an active employee in Employees to begin.";for(const id of ["save","print","export","preview"])$(id).disabled=true;return}
- const labels=["Day",...plan.map(p=>p.full)],datesAndTotals=[...dates.slice(0,7),"Week 1 hours",...dates.slice(7),"Week 2 hours","Scheduled hours","Shifts","Contract hours","Difference"];
+ const labels=["Day",...plan.map(scheduleName)],datesAndTotals=[...dates.slice(0,7),"Week 1 hours",...dates.slice(7),"Week 2 hours","Scheduled hours","Shifts","Contract hours","Difference"];
  const rows=datesAndTotals.map((d,j)=>[dates.includes(d)?fmt(d):d,...plan.map((p,c)=>{
  const i=dates.indexOf(d);
- return i<0?"":'<input maxlength="180" data-i="'+i+'" data-c="'+c+'" autocomplete="off" aria-label="'+esc(p.full+" "+d)+'" value="'+esc(p.shifts[i])+'"><small></small>'
+ return i<0?"":'<input maxlength="180" data-i="'+i+'" data-c="'+c+'" autocomplete="off" aria-label="'+esc(labels[c+1]+" "+d)+'" value="'+esc(p.shifts[i])+'"><small></small>'
  })]);
  $("sheet").innerHTML=table(labels,rows);
  const cells=$("sheet").querySelector("tbody").rows;
@@ -317,7 +322,7 @@ function drawSchedule(){
  function update(){
  const warnings=[];
  checks.forEach(({issues,totals,invalid},c)=>{
- const who=plan[c].full;
+ const who=labels[c+1];
  issues.forEach((set,i)=>{if(set.size)warnings.push(who+" · "+fmt(dates[i])+" · "+[...set].join(", "))});
  if(!invalid&&totals[5]>0)warnings.push(who+" · "+num(totals[5])+" hours over contract")
  });
