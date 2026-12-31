@@ -5,20 +5,23 @@ const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const iso=d=>d.toISOString().slice(0,10),today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(new Date()),add=(s,n)=>iso(new Date(Date.parse(s+"T12:00Z")+n*86400000));
 let first=add(today,-((new Date(today).getUTCDay()+6)%7));
 const menus={home:"Overview",directory:"Employees",candidates:"Recruitment",compensation:"Compensation",schedule:"Scheduling",attendance:"Attendance",leave:"Leave requests",banks:"Leave balances",training:"Training",reviews:"Performance",discipline:"Discipline",tasks:"Onboarding & exits",documents:"Documents",reports:"Reports",history:"Activity"};
-// Field definitions: key, caption, type or options, optional.
-const who=["person","Employee","person"],notes=["notes","Notes","textarea",1],date=["date","Date","date"],due=["due","Due date","date"],hours=["hours","Hours","number"],type=["type","Leave type",["Vacation","Sick","Personal","Other"]],title=["title","Title"],state=["status","Status",["Open","In progress","Completed"]];
+// Field definitions: key, caption, type or options. All fields are mandatory.
+const who=["person","Employee","person"],notes=["notes","Notes","textarea"],date=["date","Date","date"],due=["due","Due date","date"],hours=["hours","Hours","number"],type=["type","Leave type",["Vacation","Sick","Personal","Other"]],title=["title","Title"],state=["status","Status",["Open","In progress","Completed"]];
+const names=[["firstName","First name"],["lastName","Last name"],["preferredName","Preferred name"]];
+const named=k=>k==="directory"||k==="candidates";
+const display=p=>p.preferredName&&p.lastName?p.preferredName+" "+p.lastName:p.full;
 const schema={
- candidates:[["full","Candidate name"],["role","Position"],["date","Application date","date"],["status","Stage",["Applied","Screening","Interview","Offer","Hired","Withdrawn","Closed"]],["email","Email","email",1],["phone","Phone","tel",1],["due","Next action date","date",1],notes],
+ candidates:[...names,["role","Position"],["date","Application date","date"],["status","Stage",["Applied","Screening","Interview","Offer","Hired","Withdrawn","Closed"]],["email","Email","email"],["phone","Phone","tel"],["due","Next action date","date"],notes],
  compensation:[who,["date","Effective date","date"],["type","Pay basis",["Hourly","Annual salary"]],["rate","Rate (CAD)","money"],["reason","Reason"],notes],
- directory:[["full","Full name"],["role","Position"],["status","Status",["Active","On leave","Inactive"]],["hours","Weekly contract hours","number"],["hire","Start date","date"],["employment","Employment",["Full-time","Part-time","Casual","Contract"]],["email","Work email","email",1],["phone","Phone","tel",1],["manager","Supervisor","text",1],["end","End date","date",1],["emergency","Emergency contact and phone","text",1],notes],
+ directory:[...names,["role","Position"],["status","Status",["Active","On leave","Inactive"]],["hours","Weekly contract hours","number"],["hire","Start date","date"],["employment","Employment",["Full-time","Part-time","Casual","Contract"]],["email","Work email","email"],["phone","Phone","tel"],["manager","Supervisor","text"],["term","Employment duration",[["","Choose duration"],"Ongoing","End date set"]],["end","End date","date"],["emergency","Emergency contact and phone","text"],notes],
  attendance:[who,date,["type","Attendance",["Present","Late","Absent","Left early","Excused"]],["hours","Actual hours","number"],notes],
  leave:[who,["date","First day","date"],["end","Last day","date"],type,hours,["status","Decision",["Pending","Approved","Declined","Cancelled"]],notes],
  banks:[who,["year","Year","year"],type,["hours","Available allocation incl. carryover","number"],notes],
- training:[who,title,["date","Completed","date"],["due","Expiry","date",1],["provider","Provider","text",1],notes],
- reviews:[who,title,due,state,["goals","Goals and follow-up","textarea",1],notes],
- discipline:[who,date,["type","Action",["Coaching","Verbal warning","Written warning","Suspension","Other"]],state,["due","Follow-up","date",1],["summary","Record of discussion","textarea"],notes],
- tasks:[who,["type","Process",["Onboarding","Offboarding","Other"]],title,due,state,["assigned","Assigned to","text",1],notes],
- documents:[who,title,["type","Category",["Agreement","Policy acknowledgement","Certificate","Other"]],["due","Expiry","date",1],["link","Restricted HTTPS document link","url",1],notes]
+ training:[who,title,["date","Completed","date"],["due","Expiry","date"],["provider","Provider","text"],notes],
+ reviews:[who,title,due,state,["goals","Goals and follow-up","textarea"],notes],
+ discipline:[who,date,["type","Action",["Coaching","Verbal warning","Written warning","Suspension","Other"]],state,["due","Follow-up","date"],["summary","Record of discussion","textarea"],notes],
+ tasks:[who,["type","Process",["Onboarding","Offboarding","Other"]],title,due,state,["assigned","Assigned to","text"],notes],
+ documents:[who,title,["type","Category",["Agreement","Policy acknowledgement","Certificate","Other"]],["due","Expiry","date"],["link","Restricted HTTPS document link","url"],notes]
 };
 const keys=Object.keys(schema),data={},revs={},num=x=>+Number(x).toFixed(2),name=id=>data.directory.find(p=>p.id===id)?.full||"Unknown employee";
 let page="home",uid="",epoch=0,busy=false,dirty=false,plan=[],version=0,filtered=[],audit=[];
@@ -91,7 +94,7 @@ function overview(){
  document.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{go(b.dataset.open);edit(data[page].find(x=>x.id===b.dataset.id))})
 }
 function options(list,val){return list.map(x=>{let [v,l]=Array.isArray(x)?x:[x,x];return '<option value="'+esc(v)+'" '+(v===val?'selected':'')+'>'+esc(l)+'</option>'}).join("")}
-const people=()=>data.directory.map(p=>[p.id,p.full+" · "+p.role]);
+const people=()=>data.directory.map(p=>[p.id,display(p)+" · "+p.role]);
 function balance(p,y,type,rows=data.leave){
  const match=x=>x.person===p&&x.type===type;
  const allocated=sum(data.banks.filter(x=>match(x)&&x.year==y));
@@ -99,12 +102,12 @@ function balance(p,y,type,rows=data.leave){
  return [allocated,used,num(allocated-used)]
 }
 function records(){
- const k=page,fields=schema[k].filter(f=>!["textarea","url"].includes(f[2])).slice(0,k==="leave"?6:5);
+ const k=page,fields=schema[k].filter(f=>!["textarea","url"].includes(f[2])).slice(0,named(k)?7:k==="leave"?6:5);
  const labels=fields.map(f=>f[1]);if(k==="banks")labels.push("Approved","Remaining");
  $("view").innerHTML='<div class="row"><h1>'+menus[k]+'</h1>'+btn(k==="directory"?"Add employee":"Add record","add",true)+'</div><div class="tools"><input type="search" id="find" placeholder="Search records" aria-label="Search records">'+btn("Export CSV","export")+btn("Print","print")+'</div><div id="list"></div>';
  function refresh(){
  const q=$("find").value.toLowerCase();
- filtered=data[k].map(x=>({x,row:fields.map(([key])=>key==="person"?name(x.person):x[key]??"").concat(k==="banks"?balance(x.person,x.year,x.type).slice(1):[])})).filter(a=>a.row.join(" ").toLowerCase().includes(q));
+ filtered=data[k].map(x=>({x,row:fields.map(([key])=>key==="person"?name(x.person):key==="firstName"&&!x.firstName&&x.full?x.full+" (legacy)":x[key]??"").concat(k==="banks"?balance(x.person,x.year,x.type).slice(1):[])})).filter(a=>a.row.join(" ").toLowerCase().includes(q));
  $("list").innerHTML=table([...labels,""],filtered.map(({row,x},i)=>[...row.map(esc),(k==="directory"?'<button data-file="'+i+'">File</button> ':"")+'<button data-edit="'+i+'">View / edit</button>']));
  document.querySelectorAll("[data-file]").forEach(b=>b.onclick=()=>employeeFile(filtered[b.dataset.file].x));
  document.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>edit(filtered[b.dataset.edit].x))
@@ -118,28 +121,41 @@ function employeeFile(p){
  if(!entries.length)return "";
  return "<h2>"+menus[k]+"</h2>"+entries.map(x=>'<article>'+schema[k].slice(1).filter(([key])=>x[key]!==""&&x[key]!=null).map(([key,label])=>'<div><b>'+esc(label)+'</b> '+esc(x[key])+'</div>').join("")+'</article>').join("")
  }).join("");
- d.innerHTML='<div class="row"><h2>'+esc(p.full)+'</h2>'+btn("Close","closeFile")+'</div><article>'+schema.directory.slice(1).filter(([key])=>p[key]!==""&&p[key]!=null).map(([key,label])=>'<div><b>'+esc(label)+'</b> '+esc(p[key])+'</div>').join("")+'</article>'+sections;
+ d.innerHTML='<div class="row"><h2>'+esc(p.full)+'</h2>'+btn("Close","closeFile")+'</div><article>'+schema.directory.filter(([key])=>p[key]!==""&&p[key]!=null).map(([key,label])=>'<div><b>'+esc(label)+'</b> '+esc(p[key])+'</div>').join("")+'</article>'+sections;
  d.oncancel=null;$("closeFile").onclick=()=>d.close();d.showModal();d.scrollTop=0
 }
 function edit(x={}){
  const k=page,d=$("dialog");
  if(schema[k].includes(who)&&!data.directory.length){notify("Add an employee first.");return}
- d.innerHTML='<form id="editor"><h2>'+menus[k]+' · '+(x.id?"Edit":"New")+'</h2><div class="form">'+schema[k].map(([key,label,t="text",optional])=>{
- const value=x[key]??(t==="year"?today.slice(0,4):""),attr=' name="'+key+'" '+(optional?'':'required '),opts=t==="person"?[["","Choose employee"],...people()]:t;
+ d.innerHTML='<form id="editor"><h2>'+menus[k]+' · '+(x.id?"Edit":"New")+'</h2><div class="form">'+schema[k].map(([key,label,t="text"])=>{
+ const value=key==="term"&&x.end?"End date set":x[key]??(t==="year"?today.slice(0,4):""),attr=' name="'+key+'" '+'required ',opts=t==="person"?[["","Choose employee"],...people()]:t;
  let input=Array.isArray(opts)?'<select '+attr+'>'+options(opts,value)+'</select>':t==="textarea"?'<textarea rows="3" maxlength="2000" '+attr+'>'+esc(value)+'</textarea>':'<input '+attr+' type="'+(["year","money"].includes(t)?"number":t)+'" '+(t==="year"?'min="1900" max="2200"':t==="money"?'min="0.01" step="0.01"':t==="number"?'step="0.01" min="0" max="'+(k==="directory"?168:k==="attendance"?24:8784)+'"':'maxlength="400"')+' value="'+esc(value)+'">';
  if(t==="url"&&/^https:\/\//i.test(value))input+='<a href="'+esc(value)+'" target="_blank" rel="noopener noreferrer">Open document</a>';
- return '<label class="'+(["textarea","url"].includes(t)?"wide":"")+'">'+label+(optional?" (optional)":"")+input+'</label>'
+ return '<label class="'+(["textarea","url"].includes(t)?"wide":"")+'">'+label+input+'</label>'
  }).join("")+'</div><p id="error" class="error" role="alert"></p><footer><button type="button" id="cancel">Cancel</button><button class="primary">Save record</button></footer></form>';
+ const form=$("editor");
+ if(named(k)){
+ const hint=document.createElement("p");
+ hint.textContent=(x.full&&!x.firstName?"Existing name: "+x.full+". ":"")+"Enter the first name again if the employee or candidate uses it as their preferred name.";
+ form.querySelector(".form").before(hint)
+ }
+ if(k==="directory"){
+ const term=form.elements.term,end=form.elements.end;
+ const toggle=()=>{end.disabled=term.value!=="End date set";end.parentElement.hidden=end.disabled};
+ term.onchange=toggle;toggle()
+ }
  d.showModal();$("editor").oninput=()=>dirty=true;
  $("cancel").onclick=()=>{if(guard()){dirty=false;d.close()}};
  d.oncancel=e=>{if(busy||!guard())e.preventDefault();else dirty=false};
  $("editor").onsubmit=e=>{
  e.preventDefault();const item={...x,id:x.id||crypto.randomUUID()};
- for(const [key,,t,optional] of schema[k]){
+ for(const [key,,t] of schema[k]){
+ if(k==="directory"&&key==="end"&&item.term==="Ongoing"){item.end="";continue}
  const v=e.target.elements[key].value.trim();
- if(!optional&&!v)return fail("Complete all required fields.");
+ if(!v)return fail("Complete all required fields.");
  item[key]=["number","money"].includes(t)?Number(v):v
  }
+ if(named(k))item.full=item.firstName+" "+item.lastName;
  function fail(m){$("error").textContent=m}
  const others=data[k].filter(a=>a.id!==item.id&&a.person===item.person);
  if(item.end&&item.end<(item.date||item.hire))return fail("End date must follow the start date.");
@@ -185,7 +201,7 @@ function duration(value){
  const delta=(m[3]-m[1])*60+(+m[4]||0)-(+m[2]||0);
  return (delta+cycle)%cycle||NaN;
 }
-function fresh(){return active().map(p=>({id:p.id,full:p.full,target:p.hours*2,shifts:Array(14).fill("")}))}
+function fresh(){return active().map(p=>({id:p.id,full:display(p),target:p.hours*2,shifts:Array(14).fill("")}))}
 async function schedule(day){
  if(!day||!guard())return;
  const token=epoch;dirty=false;busy=true;$("view").textContent="Loading schedule…";
