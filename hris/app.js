@@ -1,6 +1,6 @@
 "use strict";
 (()=>{
-const $=s=>document.getElementById(s), admin="admin@kbrh.local", ref=k=>db.collection("kbrhHRIS").doc(k);
+const $=s=>document.getElementById(s), authorized=new Set(["admin@kbrh.local","executivedirector@kbrh.local"]), ref=k=>db.collection("kbrhHRIS").doc(k);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=d=>d.toISOString().slice(0,10),today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(new Date()),add=(s,n)=>iso(new Date(Date.parse(s+"T12:00Z")+n*86400000));
 function offset(day,anchor){return ((Date.parse(day)-Date.parse(anchor))/86400000%14+14)%14}
@@ -45,7 +45,7 @@ function staffOrder(rows){
  return [...rows].sort((a,b)=>position(a)-position(b))
 }
 const active=()=>data.directory.filter(p=>p.status==="Active");
-function safe(){return uid&&auth.currentUser?.uid===uid&&auth.currentUser.email===admin}
+function safe(){return uid&&auth.currentUser?.uid===uid&&authorized.has(auth.currentUser.email)}
 function guard(){return !dirty||confirm("Discard unsaved changes?")}
 function notify(s){$("alert").textContent=s}
 function reset(){
@@ -57,7 +57,7 @@ function read(k,s){let d=s.data()||{};revs[k]=d.rev||0;return d[k==="directory"?
 async function fetchAll(user){
  reset();const token=epoch;
  if(!user){$("notice").textContent="Sign in with the authorized KBRH account.";$("fields").hidden=false;return}
- if(user.email!==admin){$("notice").textContent="Access denied. This account cannot open human resources.";return}
+ if(!authorized.has(user.email)){$("notice").textContent="Access denied. This account cannot open human resources.";return}
  $("notice").textContent="Loading private records…";
  try{
  const profile=(await db.collection("kbrh").doc("staffProfiles").get({source:"server"})).data()||{};
@@ -72,8 +72,8 @@ async function fetchAll(user){
 }
 $("login").onsubmit=async e=>{
  e.preventDefault();const f=e.target.elements;
- if(f.email.value.trim().toLowerCase()!==admin){$("notice").textContent="Access denied.";return}
- try{await auth.signInWithEmailAndPassword(admin,f.password.value)}catch{$("notice").textContent="Sign-in failed. Check your credentials."}finally{f.password.value=""}
+ const email=f.email.value.trim().toLowerCase();if(!authorized.has(email)){$("notice").textContent="Access denied.";return}
+ try{await auth.signInWithEmailAndPassword(email,f.password.value)}catch{$("notice").textContent="Sign-in failed. Check your credentials."}finally{f.password.value=""}
 };
 $("logout").onclick=()=>{if(guard())auth.signOut()};
 $("today").textContent=today;
@@ -82,7 +82,7 @@ addEventListener("pagehide",reset);addEventListener("pageshow",e=>{if(e.persiste
 async function write(k,items,action,record){
  if(!safe()||busy)return;
  const token=epoch,expected=k===first?version:revs[k],r=ref(k),log=ref("history");
- const entry={time:new Date().toISOString(),action,area:menus[k]||"Schedule "+k,record};
+ const entry={time:new Date().toISOString(),actor:auth.currentUser.email,action,area:menus[k]||"Schedule "+k,record};
  busy=true;$("app").inert=true;$("dialog").inert=true;
  try{
  const updated=await db.runTransaction(async tx=>{
@@ -539,7 +539,7 @@ function go(k){
  else if(k==="certs")certificationPage();
  else if(k==="schedule")schedule(first);
  else if(k==="reports")reports();
- else if(k==="history")$("view").innerHTML='<h1>Recent activity</h1><p>Latest 500 saved changes by the HR administrator. Times shown in Toronto.</p>'+table(["Time","Area","Action","Record"],audit.map(a=>[new Date(a.time).toLocaleString("en-CA",{timeZone:"America/Toronto"}),a.area,a.action,data.directory.find(p=>p.id===a.record)?.full||a.record].map(esc)));
+ else if(k==="history")$("view").innerHTML='<h1>Recent activity</h1><p>Latest 500 saved changes by authorized HR users. Times shown in Toronto.</p>'+table(["Time","Account","Area","Action","Record"],audit.map(a=>[new Date(a.time).toLocaleString("en-CA",{timeZone:"America/Toronto"}),a.actor||"—",a.area,a.action,data.directory.find(p=>p.id===a.record)?.full||a.record].map(esc)));
  else records()
 }
 auth.setPersistence(firebase.auth.Auth.Persistence.SESSION).then(()=>auth.onAuthStateChanged(fetchAll)).catch(()=>$("notice").textContent="Session unavailable. Enable browser storage and reload.");

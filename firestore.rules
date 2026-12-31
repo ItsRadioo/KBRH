@@ -3,7 +3,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     match /kbrhHRIS/{record} {
       allow get, create, update: if request.auth != null
-        && request.auth.token.email == 'admin@kbrh.local'
+        && request.auth.token.email in ['admin@kbrh.local', 'executivedirector@kbrh.local']
         && request.auth.token.firebase.sign_in_provider == 'password';
     }
     function aftercareManager() {
