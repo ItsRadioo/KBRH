@@ -3,7 +3,7 @@
 const $=s=>document.getElementById(s), admin="admin@kbrh.local", ref=k=>db.collection("kbrhHRIS").doc(k);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=d=>d.toISOString().slice(0,10),today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(new Date()),add=(s,n)=>iso(new Date(Date.parse(s+"T12:00Z")+n*86400000));
-let first=add(today,-((new Date(today).getUTCDay()+6)%7));
+let first=add(today,-new Date(today).getUTCDay());
 const menus={home:"Overview",directory:"Employees",candidates:"Recruitment",compensation:"Compensation",schedule:"Scheduling",attendance:"Attendance",leave:"Leave requests",banks:"Leave balances",training:"Training",reviews:"Performance",discipline:"Discipline",tasks:"Onboarding & exits",documents:"Documents",reports:"Reports",history:"Activity"};
 // Field definitions: key, caption, type or options.
 const requiredName=key=>key==="firstName"||key==="lastName";
@@ -197,7 +197,7 @@ function reports(){
 }
 // Unpadded legacy entries follow KBRH's three shifts. Padded HHMM is explicit.
 function parseDay(value){
- if(!value.trim()||/^off$/i.test(value.trim()))return [];
+ if(!value.trim()||/^(off|stat|vac)$/i.test(value.trim()))return [];
  const segments=[];
  for(const raw of value.split("/")){
  const m=raw.trim().match(/^(\d{1,2})(?::?([0-5]\d))?\s*([ap]m?)?\s*[-–—]\s*(\d{1,2})(?::?([0-5]\d))?\s*([ap]m?)?$/i);
@@ -282,7 +282,7 @@ function scheduleName(row){
 }
 function drawSchedule(){
  const dates=Array.from({length:14},(_,i)=>add(first,i)),fmt=d=>new Date(d+"T12:00Z").toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
- $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank. Check the AM/PM preview under shorthand entries. (+1) ends the next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
+ $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank or enter OFF, VAC or STAT. These codes add no scheduled hours. Check the AM/PM preview under shorthand entries. (+1) ends the next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
  $("prev").onclick=()=>schedule(add(first,-14));$("next").onclick=()=>schedule(add(first,14));$("first").onchange=e=>{let d=e.target.value;e.target.value=first;schedule(d)};
 
  $("sync").onclick=()=>{
@@ -332,15 +332,41 @@ function drawSchedule(){
  const invalid=checks.some(x=>x.invalid);
  for(const id of ["print","export","preview","save"])$(id).disabled=invalid;
  if(invalid)return;
- const staffRows=datesAndTotals.slice(0,17).map((d,j)=>[dates.includes(d)?fmt(d):d,...checks.map(check=>dates.includes(d)?shiftText(check.days[dates.indexOf(d)]):num(check.totals[[7,15,16].indexOf(j)]))]);
- $("export").onclick=()=>csv([labels,...staffRows.map((row,i)=>[datesAndTotals[i],...row.slice(1)])]);
+ const dayDate=dates.map(d=>{
+ const dt=new Date(d+"T12:00Z");
+ return [["SUN","MON","TUE","WED","THU","FRI","SAT"][dt.getUTCDay()],dt.getUTCDate()+"-"+["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][dt.getUTCMonth()]]
+ });
+ const title=[0,13].map(i=>dayDate[i][1].split("-").reverse().join(" ").toUpperCase()).join(" - ");
+ const notice="*This Schedule is Subject to Change";
+ const header=["","",...labels.slice(1)];
+ const weeks=[0,1].map(w=>{
+ const rows=Array.from({length:7},(_,j)=>{
+ const i=w*7+j;
+ return [...dayDate[i],...checks.map((check,c)=>{
+ const entry=plan[c].shifts[i].trim();
+ return check.days[i].length?shiftText(check.days[i]):entry.toUpperCase()
+ })]
+ });
+ rows.push(["","Hours",...checks.map(c=>num(c.totals[w]))]);
+ return rows
+ });
+ $("export").onclick=()=>csv([[title],header,...weeks[0],[],header,...weeks[1],[],[notice]]);
  function generate(){
- let html="";
- for(let i=1;i<labels.length;i+=6){
- const group=r=>[r[0],...r.slice(i,i+6)];
- html+='<section><h2>Ken Brown Recovery Home · Staff schedule</h2><p>'+first+' — '+dates[13]+' &nbsp; | &nbsp; (+1) ends the following day</p>'+table(group(labels),staffRows.map(row=>group(row).map(esc)))+'</section>'
+ const pages=[];
+ for(let start=2;start<header.length;start+=14){
+ const group=row=>[...row.slice(0,2),...row.slice(start,start+14)];
+ const cell=v=>{
+ const text=String(v);
+ if(!text.includes(" – "))return esc(text);
+ return text.split("\n").map(line=>{
+ const times=line.replace(" (+1)","").split(" – ");
+ return '<span class="segment">'+times.map(t=>'<span>'+esc(t.replace(" ",""))+'</span>').join('–<wbr>')+(line.includes("(+1)")?'<sup>+1</sup>':'')+'</span>'
+ }).join("")
+ };
+ const render=rows=>'<table><thead><tr>'+group(header).map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+group(row).map(v=>'<td>'+cell(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
+ pages.push('<section><h2>'+title+'</h2>'+weeks.map(render).join("")+'<p>'+notice+'</p></section>')
  }
- $("staff").innerHTML=html
+ $("staff").innerHTML=pages.join("")
  }
  $("preview").onclick=()=>{
  const show=$("staff").hidden;

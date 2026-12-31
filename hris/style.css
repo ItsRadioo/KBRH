@@ -4,13 +4,32 @@
 dialog article{overflow-wrap:anywhere}.shift td:first-child{min-width:134px}.shift input{min-width:106px}@media print{.shift input,.shift td:first-child{min-width:0}}
 .shift input{width:182px}.shift small{display:block;font-size:12px;letter-spacing:0;white-space:pre-line}
 #warnings:not(:empty){white-space:pre-line;padding:10px 14px;border-left:4px solid #c1791e;background:#fff1d6;margin-bottom:12px;max-height:175px;overflow:auto}
-#staff .recordRows td{white-space:pre-line;text-align:center}#staff th{text-align:center}#staff tr:is(:nth-child(8),:nth-child(16),:nth-child(17)) td{font-weight:bold;background:#dcefeb}
-#staff .box{max-height:none}#staff td:first-child,#staff th:first-child{text-align:left}
+#staff{overflow:auto;color:#111;font:14px/1.15 Arial,sans-serif}
+#staff section{background:white;padding:20px;margin-bottom:20px;min-width:max-content}
+#staff h2,#staff p{text-align:center;font-weight:bold;color:#111;margin:0 0 6px}
+#staff p{font-size:17px;margin:16px 0 0}
+#staff table{border-collapse:collapse;font:inherit}
+#staff table+table{margin-top:20px}
+#staff th,#staff td{position:static;text-align:center;background:white;border:1px solid #222;padding:4px;font:inherit;white-space:normal}
+#staff td:first-child{text-align:left}
+#staff td:nth-child(2){white-space:nowrap}
+#staff tbody tr:last-child td{font-weight:bold}
+#staff .segment{display:block}
+#staff .segment span{white-space:nowrap}
+#staff .segment+.segment{margin-top:2px}
+#staff sup{font-size:.7em;vertical-align:top}
 @media print{
+ @page{size:letter landscape;margin:8mm}
  #view:has(#staff)>:not(#staff){display:none!important}
- #staff[hidden]{display:block!important}
+ #staff,#staff[hidden]{display:block!important;overflow:visible;font:8pt/1.05 Arial,sans-serif}
+ #staff section{margin:0;padding:0;min-width:0;break-inside:avoid}
  #staff section+section{break-before:page}
- #staff td,#staff th{font-size:9pt;padding:4px 1px;white-space:pre-line;position:static}
- #staff .box{overflow:visible}#staff h2,#staff p{margin:0 0 4px}
+ #staff table{table-layout:fixed;width:100%}
+ #staff th,#staff td{border:.65pt solid #111;padding:1pt .4pt;height:18pt;overflow-wrap:anywhere}
+ #staff th:first-child{width:25pt}
+ #staff th:nth-child(2){width:31pt}
+ #staff table+table{margin-top:12pt}
+ #staff h2{font-size:12pt;margin:0 0 4pt}
+ #staff p{font-size:12pt;margin:10pt 0 0}
  #staff:empty:after{content:"No printable schedule. Check shift entries."}
 }
