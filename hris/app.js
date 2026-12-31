@@ -3,7 +3,8 @@
 const $=s=>document.getElementById(s), admin="admin@kbrh.local", ref=k=>db.collection("kbrhHRIS").doc(k);
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=d=>d.toISOString().slice(0,10),today=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Toronto"}).format(new Date()),add=(s,n)=>iso(new Date(Date.parse(s+"T12:00Z")+n*86400000));
-let first=add(today,-new Date(today).getUTCDay());
+function offset(day,anchor){return ((Date.parse(day)-Date.parse(anchor))/86400000%14+14)%14}
+let first=add(today,-offset(today,"2026-12-27"));
 const menus={home:"Overview",directory:"Employees",candidates:"Recruitment",compensation:"Compensation",schedule:"Scheduling",attendance:"Attendance",leave:"Leave requests",banks:"Leave balances",training:"Training",reviews:"Performance",discipline:"Discipline",tasks:"Onboarding & exits",documents:"Documents",reports:"Reports",history:"Activity"};
 // Field definitions: key, caption, type or options.
 const requiredName=key=>key==="firstName"||key==="lastName";
@@ -48,7 +49,7 @@ function safe(){return uid&&auth.currentUser?.uid===uid&&auth.currentUser.email=
 function guard(){return !dirty||confirm("Discard unsaved changes?")}
 function notify(s){$("alert").textContent=s}
 function reset(){
- epoch++;neighbours=[];$("app").inert=false;$("dialog").inert=false;uid="";dirty=false;busy=false;plan=[];filtered=[];audit=[];page="home";
+ epoch++;rotation=null;neighbours=[];$("app").inert=false;$("dialog").inert=false;uid="";dirty=false;busy=false;plan=[];filtered=[];audit=[];page="home";
  for(const k of keys)data[k]=[];
  $("dialog").close();$("dialog").replaceChildren();$("view").replaceChildren();$("app").hidden=true;$("gate").hidden=false;$("fields").hidden=true;$("login").reset();notify("")
 }
@@ -214,6 +215,11 @@ function reports(){
 }
 // Unpadded legacy entries follow KBRH's three shifts. Padded HHMM is explicit.
 function parseDay(value){
+ const manual=value.trim().match(/^(\d{1,2}(?:\.\d{1,2})?)h$/i);
+ if(manual)return +manual[1]>0&&+manual[1]<=24?[{hours:+manual[1]}]:null;
+ const marker=/\s+k$/i.test(value.trim());
+ if(marker)value=value.trim().slice(0,-1).trim();
+
  if(!value.trim()||/^(off|stat|vac)$/i.test(value.trim()))return [];
  const segments=[];
  for(const raw of value.split("/")){
@@ -235,7 +241,7 @@ function parseDay(value){
  }
  segments.push({start,end,explicit:Boolean(a)})
  }
- return segments.sort((x,y)=>x.start-y.start)
+ if(marker)segments.at(-1).marker=" K";return segments.sort((x,y)=>x.start-y.start)
 }
 function clockLabel(minutes){
  const h=Math.floor(minutes/60)%24,m=minutes%60;
@@ -243,7 +249,7 @@ function clockLabel(minutes){
 }
 function shiftText(parts){
  if(!parts)return "Check entry";
- return parts.map(s=>clockLabel(s.start)+" – "+clockLabel(s.end)+(s.end>=1440?" (+1)":"")).join("\n")||"OFF"
+ return parts.map(s=>s.hours?s.hours+"h":clockLabel(s.start)+" – "+clockLabel(s.end)+(s.end>=1440?" (+1)":"")).join("\n")||"OFF"
 }
 function staffTime(parts,personId){
  const show=data.directory.find(p=>p.id===personId)?.scheduleFormat==="ampm";
@@ -252,7 +258,7 @@ function staffTime(parts,personId){
  const [time,period]=clockLabel(m).split(" ");
  return time+(show||part.explicit?period.toLowerCase():"")
  };
- return label(part.start)+"~"+label(part.end)
+ return part.hours?part.hours+"h":label(part.start)+"~"+label(part.end)+(part.marker||"")
  }).join("\n")
 }
 let neighbours=[];
@@ -263,6 +269,12 @@ function inspectPerson(p){
  function append(parts,i){
  if(!parts){flag(i,"Invalid shift",true);return}
  for(const s of parts){
+ if(s.hours){
+ flag(i,"Hours only. Check timing manually.");
+ const day=add(first,i);
+ if(data.leave.some(x=>x.person===p.id&&x.status==="Approved"&&x.date&&x.date<=day&&(x.end||x.date)>=day))flag(i,"Approved leave");
+ continue
+ }
  const start=i*1440+s.start,end=i*1440+s.end;
  segments.push({start,end,i});
  if(i>=0&&i<14){
@@ -287,19 +299,52 @@ function inspectPerson(p){
  flag(a.i,reason);flag(b.i,reason)
  }
  }
- const mins=days.map(parts=>parts?parts.reduce((v,s)=>v+s.end-s.start,0):NaN);
+ const mins=days.map(parts=>parts?parts.reduce((v,s)=>v+(s.hours?s.hours*60:s.end-s.start),0):NaN);
  const total=xs=>xs.reduce((a,b)=>a+b,0)/60,hours=total(mins);
  const totals=[total(mins.slice(0,7)),total(mins.slice(7)),hours,days.reduce((n,x)=>n+(x?.length||0),0),p.target,p.target==null?null:hours-p.target];
  return {days,issues,mins,invalid,totals}
+}
+let rotation=null;
+function readRotation(doc){
+ try{
+ const parsed=JSON.parse(doc.data()?.template);
+ if(!Number.isFinite(Date.parse(parsed.anchor))||!Array.isArray(parsed.rows))return null;
+ return parsed
+ }catch{return null}
+}
+function fillRotation(rows){
+ if(!rotation)return 0;
+ let filled=0;
+ const staffIds=new Set(active().map(p=>p.id));
+ for(const p of rows){
+ const source=rotation.rows.find(r=>r.id===p.id);
+ if(!source||!staffIds.has(p.id))continue;
+ for(let i=0;i<14;i++){
+ if(p.shifts[i].trim())continue;
+ const date=add(first,i),index=offset(date,rotation.anchor);
+ const original=date===add(rotation.anchor,index);
+ const entry=(original?source.exceptions?.[index]:undefined)??source.shifts[index];
+ if(!entry)continue;
+ const pieces=parseDay(entry);
+ const through=pieces?.some(x=>x.end>1440)?add(date,1):date;
+ if(data.leave.some(x=>x.person===p.id&&x.status==="Approved"&&x.date&&x.date<=through&&(x.end||x.date)>=date))continue;
+ p.shifts[i]=entry;filled++
+ }
+ }
+ return filled
 }
 function fresh(){return active().map(p=>({id:p.id,full:display(p),target:p.hours===""||p.hours==null?null:p.hours*2,shifts:Array(14).fill("")}))}
 async function schedule(day){
  if(!day||!guard())return;
  const token=epoch;dirty=false;busy=true;$("view").textContent="Loading schedule…";
  try{
- const [snap,previous,next]=await Promise.all([day,add(day,-14),add(day,14)].map(d=>ref(d).get({source:"server"})));
+ const [snap,previous,next,pattern]=await Promise.all([day,add(day,-14),add(day,14),"rotation14"].map(d=>ref(d).get({source:"server"})));
  if(token!==epoch||!safe())return;
- neighbours=[previous.data()?.plan||[],next.data()?.plan||[]];first=day;plan=snap.data()?.plan||fresh();version=snap.data()?.rev||0;drawSchedule()
+ neighbours=[previous.data()?.plan||[],next.data()?.plan||[]];first=day;plan=snap.data()?.plan||fresh();version=snap.data()?.rev||0;
+ rotation=readRotation(pattern);
+ const filled=snap.data()?.plan?0:fillRotation(plan);
+ drawSchedule();
+ notify(!rotation?"Rotation unavailable. Saved schedules remain accessible.":filled?filled+" entries filled from the rotation. Review and save this draft.":"")
  }catch{if(token===epoch)$("view").textContent="Schedule unavailable. Check your connection and reopen Scheduling."}
  finally{if(token===epoch)busy=false}
 }
@@ -310,13 +355,19 @@ function scheduleName(row){
 function drawSchedule(){
  plan=staffOrder(plan);
  const dates=Array.from({length:14},(_,i)=>add(first,i)),fmt=d=>new Date(d+"T12:00Z").toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
- $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank or enter OFF, VAC or STAT. These codes add no scheduled hours. Check the AM/PM preview under shorthand entries. Type 11a-3p to show AM/PM for a shift. Set the default in Employees. (+1) in the editor means next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
+ $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Fill blank shifts","fillRotation")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank or enter OFF, VAC or STAT. These codes add no scheduled hours. Check the AM/PM preview under shorthand entries. Type 11a-3p to show AM/PM for a shift. Set the default in Employees. (+1) in the editor means next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
  $("prev").onclick=()=>schedule(add(first,-14));$("next").onclick=()=>schedule(add(first,14));$("first").onchange=e=>{let d=e.target.value;e.target.value=first;schedule(d)};
 
+ $("fillRotation").disabled=!rotation||!plan.length;
+ $("fillRotation").onclick=()=>{
+ const filled=fillRotation(plan);
+ if(filled){dirty=true;drawSchedule()}
+ notify(filled?filled+" blank entries filled. Review and save changes.":"No eligible blanks to fill.")
+ };
  $("sync").onclick=()=>{
  if(!confirm("Refresh names and contract hours for this period? Inactive staff with shifts will remain."))return;
  const next=fresh();
- next.forEach(p=>p.shifts=plan.find(x=>x.id===p.id)?.shifts||p.shifts);
+ fillRotation(next);next.forEach(p=>p.shifts=plan.find(x=>x.id===p.id)?.shifts||p.shifts);
  plan=next.concat(plan.filter(p=>p.shifts.some(Boolean)&&!next.some(x=>x.id===p.id)));dirty=true;drawSchedule();notify("Unsaved changes.")
  };
  $("save").onclick=()=>{
