@@ -14,7 +14,7 @@ const display=p=>p.preferredName&&p.lastName?p.preferredName+" "+p.lastName:p.fu
 const schema={
  candidates:[...names,["role","Position"],["date","Application date","date"],["status","Stage",["Applied","Screening","Interview","Offer","Hired","Withdrawn","Closed"]],["email","Email","email"],["phone","Phone","tel"],["due","Next action date","date"],notes],
  compensation:[who,["date","Effective date","date"],["type","Pay basis",["Hourly","Annual salary"]],["rate","Rate (CAD)","money"],["reason","Reason"],notes],
- directory:[...names,["role","Position"],["status","Status",["Active","On leave","Inactive"]],["hours","Weekly contract hours","number"],["hire","Start date","date"],["employment","Employment",["Full-time","Part-time","Casual","Contract"]],["email","Work email","email"],["phone","Phone","tel"],["manager","Supervisor","text"],["term","Employment duration",[["","Choose duration"],"Ongoing","End date set"]],["end","End date","date"],["emergency","Emergency contact and phone","text"],notes],
+ directory:[...names,["role","Position"],["status","Status",["Active","On leave","Inactive"]],["hours","Weekly contract hours","number"],["hire","Start date","date"],["employment","Employment",["Full-time","Part-time","Casual","Contract"]],["email","Work email","email"],["phone","Phone","tel"],["manager","Supervisor","text"],["term","Employment duration",[["","Choose duration"],"Ongoing","End date set"]],["end","End date","date"],["emergency","Emergency contact and phone","text"],["scheduleFormat","Staff schedule time format",[["","Compact (7~3)"],["ampm","Show AM/PM (7am~3pm)"]]],notes],
  attendance:[who,date,["type","Attendance",["Present","Late","Absent","Left early","Excused"]],["hours","Actual hours","number"],notes],
  leave:[who,["date","First day","date"],["end","Last day","date"],type,hours,["status","Decision",["Pending","Approved","Declined","Cancelled"]],notes],
  banks:[who,["year","Year","year"],type,["hours","Available allocation incl. carryover","number"],notes],
@@ -233,7 +233,7 @@ function parseDay(value){
  if(start===end)return null;
  if(end<start)end+=1440
  }
- segments.push({start,end})
+ segments.push({start,end,explicit:Boolean(a)})
  }
  return segments.sort((x,y)=>x.start-y.start)
 }
@@ -244,6 +244,16 @@ function clockLabel(minutes){
 function shiftText(parts){
  if(!parts)return "Check entry";
  return parts.map(s=>clockLabel(s.start)+" – "+clockLabel(s.end)+(s.end>=1440?" (+1)":"")).join("\n")||"OFF"
+}
+function staffTime(parts,personId){
+ const show=data.directory.find(p=>p.id===personId)?.scheduleFormat==="ampm";
+ return parts.map(part=>{
+ const label=m=>{
+ const [time,period]=clockLabel(m).split(" ");
+ return time+(show||part.explicit?period.toLowerCase():"")
+ };
+ return label(part.start)+"~"+label(part.end)
+ }).join("\n")
 }
 let neighbours=[];
 function inspectPerson(p){
@@ -300,7 +310,7 @@ function scheduleName(row){
 function drawSchedule(){
  plan=staffOrder(plan);
  const dates=Array.from({length:14},(_,i)=>add(first,i)),fmt=d=>new Date(d+"T12:00Z").toLocaleDateString("en-CA",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
- $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank or enter OFF, VAC or STAT. These codes add no scheduled hours. Check the AM/PM preview under shorthand entries. (+1) ends the next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
+ $("view").innerHTML='<div class="row"><h1>Two-week schedule</h1>'+btn("Save schedule","save",true)+'</div><div class="tools">'+btn("Previous","prev")+'<input aria-label="First day" type="date" id="first" value="'+first+'">'+btn("Next","next")+btn("Sync employees","sync")+btn("Generate staff schedule","preview")+btn("Print","print")+btn("Export CSV","export")+'</div><h2>'+first+' — '+dates[13]+(version?" · Saved period":" · New period")+'</h2><p>Use 0700-1500 or 0700-1100/1500-1900 for split shifts. Leave days off blank or enter OFF, VAC or STAT. These codes add no scheduled hours. Check the AM/PM preview under shorthand entries. Type 11a-3p to show AM/PM for a shift. Set the default in Employees. (+1) in the editor means next day. Amber indicates a day other than 8 hours.</p><div id="warnings" role="status"></div><div id="sheet" class="shift"></div><div id="staff" hidden></div>';
  $("prev").onclick=()=>schedule(add(first,-14));$("next").onclick=()=>schedule(add(first,14));$("first").onchange=e=>{let d=e.target.value;e.target.value=first;schedule(d)};
 
  $("sync").onclick=()=>{
@@ -362,7 +372,7 @@ function drawSchedule(){
  const i=w*7+j;
  return [...dayDate[i],...checks.map((check,c)=>{
  const entry=plan[c].shifts[i].trim();
- return check.days[i].length?shiftText(check.days[i]):entry.toUpperCase()
+ return check.days[i].length?staffTime(check.days[i],plan[c].id):entry.toUpperCase()
  })]
  });
  rows.push(["","Hours",...checks.map(c=>num(c.totals[w]))]);
@@ -375,11 +385,8 @@ function drawSchedule(){
  const group=row=>[...row.slice(0,2),...row.slice(start,start+14)];
  const cell=v=>{
  const text=String(v);
- if(!text.includes(" – "))return esc(text);
- return text.split("\n").map(line=>{
- const times=line.replace(" (+1)","").split(" – ");
- return '<span class="segment">'+times.map(t=>'<span>'+esc(t.replace(" ",""))+'</span>').join('–<wbr>')+(line.includes("(+1)")?'<sup>+1</sup>':'')+'</span>'
- }).join("")
+ if(!text.includes("~"))return esc(text);
+ return text.split("\n").map(line=>'<span class="segment">'+esc(line).replace("~","~<wbr>")+'</span>').join("")
  };
  const render=rows=>'<table><thead><tr>'+group(header).map(v=>'<th scope="col">'+esc(v)+'</th>').join("")+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+group(row).map(v=>'<td>'+cell(v)+'</td>').join("")+'</tr>').join("")+'</tbody></table>';
  pages.push('<section><h2>'+title+'</h2>'+weeks.map(render).join("")+'<p>'+notice+'</p></section>')
